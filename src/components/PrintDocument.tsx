@@ -42,7 +42,7 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
     (kasus?.petugasPendamping ? pegawaiList.find((p) => p.nama === kasus.petugasPendamping) : undefined);
 
   return (
-    <div className="print-only hidden p-8 bg-white text-black font-serif text-sm">
+    <div className="print-only hidden print:block p-8 bg-white text-black font-serif text-sm">
       {/* Kop Surat Resmi Pemkab Nagekeo */}
       <div className="border-b-4 border-double border-black pb-3 mb-6 text-center relative">
         <div className="flex items-center justify-center gap-4 mb-1">
@@ -202,6 +202,11 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   <td>:</td>
                   <td>{kasus.tingkatUrgensi}</td>
                 </tr>
+                <tr>
+                  <td className="py-1">Status Penanganan Terkini</td>
+                  <td>:</td>
+                  <td className="font-semibold">{kasus.statusPenanganan}</td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -240,11 +245,74 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           </div>
 
           {/* V. Ringkasan Kronologi */}
-          <div className="mb-6">
+          <div className="mb-4">
             <h4 className="font-bold underline mb-1">V. RINGKASAN KRONOLOGI</h4>
             <p className="text-xs text-justify leading-relaxed p-2 bg-slate-50 border border-slate-300">
               {kasus.ringkasanKronologi}
             </p>
+          </div>
+
+          {/* VI. Riwayat Penanganan Kasus */}
+          <div className="mb-6">
+            <h4 className="font-bold underline mb-2">VI. RIWAYAT PENANGANAN &amp; TINDAKAN KASUS</h4>
+            <table className="w-full text-xs border border-black border-collapse">
+              <thead>
+                <tr className="bg-slate-100">
+                  <th className="border border-black p-1.5 text-center w-8">No</th>
+                  <th className="border border-black p-1.5 text-left w-24">Tanggal</th>
+                  <th className="border border-black p-1.5 text-left">Tahapan / Status</th>
+                  <th className="border border-black p-1.5 text-left">Tindakan Pendampingan</th>
+                  <th className="border border-black p-1.5 text-left">Petugas &amp; Instansi</th>
+                  <th className="border border-black p-1.5 text-left">Hasil &amp; Catatan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {kasus.riwayatPenanganan && kasus.riwayatPenanganan.length > 0 ? (
+                  [...kasus.riwayatPenanganan]
+                    .sort((a, b) => (a.tanggal || '').localeCompare(b.tanggal || ''))
+                    .map((note, idx) => (
+                      <tr key={note.id || idx}>
+                        <td className="border border-black p-1.5 text-center align-top">{idx + 1}</td>
+                        <td className="border border-black p-1.5 font-mono align-top whitespace-nowrap">
+                          {note.tanggal || '-'}
+                        </td>
+                        <td className="border border-black p-1.5 align-top font-semibold">
+                          {note.statusLayanan || kasus.statusPenanganan}
+                        </td>
+                        <td className="border border-black p-1.5 align-top">{note.tindakan || '-'}</td>
+                        <td className="border border-black p-1.5 align-top">
+                          <div>{note.petugas || '-'}</div>
+                          {note.instansi && (
+                            <div className="text-[10px] text-slate-600">{note.instansi}</div>
+                          )}
+                        </td>
+                        <td className="border border-black p-1.5 align-top">
+                          {note.hasilDanCatatan || '-'}
+                        </td>
+                      </tr>
+                    ))
+                ) : (
+                  <tr>
+                    <td className="border border-black p-1.5 text-center align-top">1</td>
+                    <td className="border border-black p-1.5 font-mono align-top whitespace-nowrap">
+                      {kasus.tanggalLapor}
+                    </td>
+                    <td className="border border-black p-1.5 align-top font-semibold">
+                      {kasus.statusPenanganan}
+                    </td>
+                    <td className="border border-black p-1.5 align-top">
+                      Penerimaan pengaduan dan registrasi berkas kasus
+                    </td>
+                    <td className="border border-black p-1.5 align-top">
+                      {kasus.petugasPendamping || activePendamping?.nama || '-'}
+                    </td>
+                    <td className="border border-black p-1.5 align-top">
+                      Berkas kasus tercatat dalam register SIPELKA.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
 
           {/* Penandatangan Berita Acara */}

@@ -448,8 +448,9 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F2F5FA] flex font-sans relative z-0 text-slate-800">
-      {/* Deep Navy Institutional Sidebar on the Left */}
+    <>
+      <div className="min-h-screen bg-[#F2F5FA] flex font-sans relative z-0 text-slate-800 no-print print:hidden">
+        {/* Deep Navy Institutional Sidebar on the Left */}
       <Sidebar
         currentTab={currentTab}
         onSelectTab={handleSelectTab}
@@ -646,19 +647,7 @@ export default function App() {
         />
       )}
 
-      {/* Hidden Document for Browser Printing (window.print) */}
-      {printConfig && (
-        <PrintDocument
-          type={printConfig.type}
-          kasus={printConfig.kasus}
-          daftarKasus={cases}
-          periode={printConfig.periode}
-          isAnonymized={isAnonymized}
-          pegawaiList={pegawaiList}
-        />
-      )}
-
-        {/* Quiet Government Footer */}
+      {/* Quiet Government Footer */}
         <footer className="mt-auto border-t border-slate-200 bg-white py-6 text-xs text-slate-500">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center gap-2">
@@ -677,6 +666,19 @@ export default function App() {
           </div>
         </footer>
       </div>
-    </div>
+      </div>
+
+      {/* Document for Browser Printing (window.print) - rendered outside print:hidden UI */}
+      {printConfig && (
+        <PrintDocument
+          type={printConfig.type}
+          kasus={printConfig.kasus}
+          daftarKasus={printConfig.type === 'laporan_bulanan' ? cases : []}
+          periode={printConfig.periode}
+          isAnonymized={isAnonymized}
+          pegawaiList={pegawaiList}
+        />
+      )}
+    </>
   );
 }
