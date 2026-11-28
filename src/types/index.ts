@@ -142,6 +142,7 @@ export interface KasusKekerasan {
   namaPelapor: string;
   hubunganPelaporDenganKorban: string;
   kontakPelapor: string;
+  fotoDokumentasiPengaduan?: FotoDokumentasiKegiatan[];
 
   // Korban (Korban utama & daftar seluruh korban jika > 1)
   jumlahKorban?: number;

@@ -649,6 +649,46 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
                     <p className="font-medium text-slate-800">{kasus.tanggalLapor}</p>
                   </div>
                 </div>
+                {(() => {
+                  const validComplaintPhotos = (kasus.fotoDokumentasiPengaduan || []).filter((f) =>
+                    isSafeImageDataUrl(f.dataUrl)
+                  );
+                  if (validComplaintPhotos.length === 0) return null;
+                  return (
+                    <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+                        <ImageIcon className="w-3.5 h-3.5 text-indigo-700" />
+                        <span>Foto Dokumentasi Saat Pengaduan ({validComplaintPhotos.length} Foto)</span>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {validComplaintPhotos.map((foto) => (
+                          <button
+                            key={foto.id}
+                            type="button"
+                            onClick={() =>
+                              setLightboxPhoto({
+                                foto,
+                                tindakan: 'Dokumentasi Penerimaan Pengaduan',
+                                tanggal: kasus.tanggalLapor
+                              })
+                            }
+                            className="relative group w-20 h-20 rounded-lg border border-slate-200 overflow-hidden bg-white shadow-xs focus:outline-none"
+                            title={`Lihat ${foto.namaFile}`}
+                          >
+                            <img
+                              src={foto.dataUrl}
+                              alt={foto.namaFile}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                            />
+                            <span className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                              <ZoomIn className="w-4 h-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Data Korban */}

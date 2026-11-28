@@ -174,17 +174,21 @@ function normalizePelakuItem(rawItem: Record<string, unknown>): DataPelakuItem {
   };
 }
 
-function normalizeRiwayatItem(rawItem: Record<string, unknown>, idx: number): CatatanPenanganan {
-  const rawFotos = Array.isArray(rawItem.fotoDokumentasi) ? rawItem.fotoDokumentasi : [];
-  const fotoDokumentasi: FotoDokumentasiKegiatan[] = rawFotos
+function normalizeFotoList(rawFotos: unknown, prefix: string): FotoDokumentasiKegiatan[] {
+  if (!Array.isArray(rawFotos)) return [];
+  return rawFotos
     .filter((f): f is Record<string, unknown> => Boolean(f && typeof f === 'object'))
     .filter((f) => typeof f.dataUrl === 'string' && SAFE_IMAGE_DATA_URL_REGEX.test(f.dataUrl.trim()))
     .map((f, fIdx) => ({
-      id: String(f.id || `FOTO-${idx}-${fIdx}`).trim(),
+      id: String(f.id || `${prefix}-${fIdx}`).trim(),
       namaFile: String(f.namaFile || `dokumentasi_${fIdx + 1}.jpg`).trim(),
       dataUrl: String(f.dataUrl).trim(),
       uploadedAt: f.uploadedAt ? String(f.uploadedAt) : undefined
     }));
+}
+
+function normalizeRiwayatItem(rawItem: Record<string, unknown>, idx: number): CatatanPenanganan {
+  const fotoDokumentasi = normalizeFotoList(rawItem.fotoDokumentasi, `FOTO-${idx}`);
 
   return {
     id: String(rawItem.id || `CAT-SHEET-${idx + 1}`).trim(),
@@ -269,6 +273,10 @@ function normalizeCaseRecord(raw: Record<string, unknown>, idx: number): KasusKe
     namaPelapor: String(raw.namaPelapor || '-').trim(),
     hubunganPelaporDenganKorban: String(raw.hubunganPelaporDenganKorban || '-').trim(),
     kontakPelapor: String(raw.kontakPelapor || '-').trim(),
+    fotoDokumentasiPengaduan: (() => {
+      const fotos = normalizeFotoList(raw.fotoDokumentasiPengaduan, `FOTO-LAPOR-${idx}`);
+      return fotos.length > 0 ? fotos : undefined;
+    })(),
     jumlahKorban,
     daftarKorban: finalKorbanList,
     namaKorban: firstKorban.namaKorban,

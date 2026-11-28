@@ -204,6 +204,13 @@ export default function App() {
       return;
     }
 
+    if (JSON.stringify(sanitizedCase).length > 48000) {
+      showToast(
+        'Ukuran foto dokumentasi pada berkas ini melebihi batas sel Google Spreadsheet (~4-5 foto per berkas). Kurangi jumlah foto terlebih dahulu.'
+      );
+      return;
+    }
+
     showToast(
       isExisting
         ? `Memperbarui ${sanitizedCase.nomorRegistrasi} di Google Spreadsheet...`

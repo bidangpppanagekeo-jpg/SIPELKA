@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   KasusKekerasan,
   KecamatanNagekeo,
@@ -10,7 +10,8 @@ import {
   PegawaiSIPELKA,
   DataKorbanItem,
   DataPelakuItem,
-  KategoriKorban
+  KategoriKorban,
+  FotoDokumentasiKegiatan
 } from '../types';
 import {
   DAFTAR_KECAMATAN,
@@ -19,7 +20,8 @@ import {
   getBentukKekerasanStyle
 } from '../data/nagekeoData';
 import { generateRegistrationNumber } from '../services/storageService';
-import { sanitizeObjectData, detectSecurityThreat } from '../services/securityService';
+import { sanitizeObjectData, detectSecurityThreat, isSafeImageDataUrl } from '../services/securityService';
+import { compressDocumentationPhoto } from '../services/imageService';
 import {
   ArrowLeft,
   Save,
@@ -35,7 +37,11 @@ import {
   HelpCircle,
   ChevronDown,
   ChevronUp,
-  Sparkles
+  Sparkles,
+  Camera,
+  Image as ImageIcon,
+  X,
+  ZoomIn
 } from 'lucide-react';
 import formBgBiruImg from '../assets/images/form_ibu_anak_biru_1794804190809.jpg';
 import formBgIndigoImg from '../assets/images/form_ibu_anak_indigo_1794804190861.jpg';
@@ -338,6 +344,38 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
 
   const [errorMessage, setErrorMessage] = useState('');
   const [showQuickGuide, setShowQuickGuide] = useState(false);
+  const [fotoPengaduan, setFotoPengaduan] = useState<FotoDokumentasiKegiatan[]>(
+    () => (initialCase?.fotoDokumentasiPengaduan || []).filter((f) => isSafeImageDataUrl(f.dataUrl))
+  );
+  const [isCompressingFoto, setIsCompressingFoto] = useState(false);
+  const [lightboxFoto, setLightboxFoto] = useState<FotoDokumentasiKegiatan | null>(null);
+  const fotoPengaduanInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleUploadFotoPengaduan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setIsCompressingFoto(true);
+    setErrorMessage('');
+    try {
+      const uploaded: FotoDokumentasiKegiatan[] = [];
+      for (const file of Array.from(files)) {
+        try {
+          const compressed = await compressDocumentationPhoto(file);
+          uploaded.push(compressed);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Gagal memproses foto dokumentasi pengaduan.';
+          setErrorMessage(msg);
+        }
+      }
+      if (uploaded.length > 0) {
+        setFotoPengaduan((prev) => [...prev, ...uploaded]);
+      }
+    } finally {
+      setIsCompressingFoto(false);
+      e.target.value = '';
+    }
+  };
 
   // Perbarui nomor registrasi otomatis sesuai urutan waktu penginputan kasus saat daftar kasus termuat
   useEffect(() => {
@@ -551,12 +589,15 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
       ? formData.nomorRegistrasi || generateRegistrationNumber(allCases)
       : generateRegistrationNumber(allCases, new Date());
 
+    const validFotoPengaduan = fotoPengaduan.filter((f) => isSafeImageDataUrl(f.dataUrl));
+
     const formWithResolvedFields: Partial<KasusKekerasan> = {
       ...formData,
       nomorRegistrasi: finalNomorRegistrasi,
       hubunganPelaporDenganKorban: isCustomHubunganPelapor
         ? customHubunganPelapor.trim()
         : formData.hubunganPelaporDenganKorban,
+      fotoDokumentasiPengaduan: validFotoPengaduan.length > 0 ? validFotoPengaduan : undefined,
       tempatKejadian: (isCustomTempatKejadian
         ? customTempatKejadian.trim()
         : formData.tempatKejadian) as TempatKejadian,
@@ -605,6 +646,13 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
       ...(sanitizedFormData as KasusKekerasan),
       riwayatPenanganan: existingHistory
     };
+
+    if (JSON.stringify(payload).length > 48000) {
+      setErrorMessage(
+        'Ukuran foto dokumentasi pada berkas ini melebihi batas sel Google Spreadsheet (~4-5 foto per berkas). Silakan hapus sebagian foto dokumentasi terlebih dahulu.'
+      );
+      return;
+    }
 
     onSaveCase(payload);
   };
@@ -934,6 +982,84 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
                 className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-xs"
               />
             </div>
+          </div>
+
+          {/* Upload Foto Dokumentasi Saat Pengaduan */}
+          <div className="p-4 bg-white/95 backdrop-blur-xs rounded-2xl border border-dashed border-sky-300 shadow-xs space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <span className="font-extrabold text-blue-950 flex items-center gap-1.5">
+                  <ImageIcon className="w-4 h-4 text-blue-600" />
+                  <span>Foto Dokumentasi Saat Pengaduan (Opsional)</span>
+                </span>
+                <p className="text-[11px] text-slate-600">
+                  Unggah foto dokumentasi penerimaan pengaduan atau bukti awal (otomatis dioptimalkan untuk Google Spreadsheet).
+                </p>
+              </div>
+              {!isReadOnly && (
+                <>
+                  <input
+                    ref={fotoPengaduanInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={handleUploadFotoPengaduan}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={isCompressingFoto}
+                    onClick={() => fotoPengaduanInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-xs shadow-xs transition-colors disabled:opacity-60"
+                  >
+                    <Camera className="w-4 h-4" />
+                    <span>{isCompressingFoto ? 'Memproses Foto...' : 'Upload Foto Dokumentasi'}</span>
+                  </button>
+                </>
+              )}
+            </div>
+
+            {fotoPengaduan.length > 0 && (
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                {fotoPengaduan.map(
+                  (foto) =>
+                    isSafeImageDataUrl(foto.dataUrl) && (
+                      <div
+                        key={foto.id}
+                        className="relative group w-20 h-20 rounded-xl border border-sky-200 overflow-hidden bg-slate-100 shadow-xs"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setLightboxFoto(foto)}
+                          className="w-full h-full block focus:outline-none"
+                          title={`Lihat ${foto.namaFile}`}
+                        >
+                          <img
+                            src={foto.dataUrl}
+                            alt={foto.namaFile}
+                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                          />
+                          <span className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                            <ZoomIn className="w-4 h-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                          </span>
+                        </button>
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFotoPengaduan((prev) => prev.filter((item) => item.id !== foto.id))
+                            }
+                            title="Hapus foto dokumentasi"
+                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center shadow hover:bg-rose-700"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    )
+                )}
+              </div>
+            )}
           </div>
           </div>
         </div>
@@ -2145,7 +2271,8 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
           {!isReadOnly && (
             <button
               type="submit"
-              className="flex items-center gap-2 px-6 py-2.5 text-xs font-black text-slate-950 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 rounded-xl transition-all shadow-md hover:shadow-lg ring-1 ring-white/50"
+              disabled={isCompressingFoto}
+              className="flex items-center gap-2 px-6 py-2.5 text-xs font-black text-slate-950 bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 rounded-xl transition-all shadow-md hover:shadow-lg ring-1 ring-white/50 disabled:opacity-60"
             >
               <Save className="w-4 h-4 text-slate-950" />
               <span>{isEditing ? 'Simpan Perubahan Berkas' : 'Daftarkan Kasus ke SIPELKA'}</span>
@@ -2153,6 +2280,42 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
           )}
         </div>
       </form>
+
+      {/* Lightbox preview foto dokumentasi pengaduan */}
+      {lightboxFoto && isSafeImageDataUrl(lightboxFoto.dataUrl) && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setLightboxFoto(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900 truncate">
+                  Dokumentasi Saat Pengaduan
+                </p>
+                <p className="text-[11px] text-slate-500 truncate">{lightboxFoto.namaFile}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightboxFoto(null)}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 bg-slate-900 flex items-center justify-center max-h-[75vh]">
+              <img
+                src={lightboxFoto.dataUrl}
+                alt={lightboxFoto.namaFile}
+                className="max-w-full max-h-[68vh] object-contain rounded"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

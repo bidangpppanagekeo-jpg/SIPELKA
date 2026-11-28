@@ -144,6 +144,24 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                 </tr>
               </tbody>
             </table>
+            {Array.isArray(kasus.fotoDokumentasiPengaduan) &&
+              kasus.fotoDokumentasiPengaduan.some((f) => isSafeImageDataUrl(f.dataUrl)) && (
+                <div className="mt-2">
+                  <p className="text-[11px] font-semibold mb-1">Foto Dokumentasi Saat Pengaduan:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {kasus.fotoDokumentasiPengaduan
+                      .filter((f) => isSafeImageDataUrl(f.dataUrl))
+                      .map((foto) => (
+                        <img
+                          key={foto.id}
+                          src={foto.dataUrl}
+                          alt={foto.namaFile}
+                          className="w-14 h-14 object-cover border border-slate-400"
+                        />
+                      ))}
+                  </div>
+                </div>
+              )}
           </div>
 
           {/* II. Data Korban */}
