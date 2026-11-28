@@ -113,103 +113,219 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
           </div>
 
           {/* II. Data Korban */}
-          <div className="mb-4">
-            <h4 className="font-bold underline mb-1">II. DATA KORBAN</h4>
-            <table className="w-full text-xs border-collapse">
-              <tbody>
-                <tr>
-                  <td className="w-48 py-1">Nama Korban</td>
-                  <td className="w-4">:</td>
-                  <td>
-                    {isAnonymized ? `${kasus.namaSamaran} (Privasi Terjaga)` : kasus.namaKorban}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-1">Tempat / Tanggal Lahir</td>
-                  <td>:</td>
-                  <td>
-                    {[kasus.tempatLahirKorban, kasus.tanggalLahirKorban].filter(Boolean).join(', ') || '-'}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-1">Jenis Kelamin / Usia</td>
-                  <td>:</td>
-                  <td>
-                    {kasus.jenisKelaminKorban} / {kasus.usiaKorban} Tahun ({kasus.kategoriKorban})
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-1">Alamat Domisili</td>
-                  <td>:</td>
-                  <td>
-                    {kasus.alamatKorban}, Kec. {kasus.kecamatanKorban}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-1">Penyandang Disabilitas</td>
-                  <td>:</td>
-                  <td>
-                    {kasus.disabilitas ? `Ya (${kasus.jenisDisabilitas || 'Ada'})` : 'Tidak Ada'}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          {(() => {
+            const korbanList =
+              kasus.daftarKorban && kasus.daftarKorban.length > 0
+                ? kasus.daftarKorban
+                : [
+                    {
+                      namaKorban: kasus.namaKorban,
+                      namaSamaran: kasus.namaSamaran,
+                      nikKorban: kasus.nikKorban,
+                      tempatLahirKorban: kasus.tempatLahirKorban,
+                      tanggalLahirKorban: kasus.tanggalLahirKorban,
+                      jenisKelaminKorban: kasus.jenisKelaminKorban,
+                      usiaKorban: kasus.usiaKorban,
+                      kategoriKorban: kasus.kategoriKorban,
+                      pendidikanKorban: kasus.pendidikanKorban,
+                      pekerjaanKorban: kasus.pekerjaanKorban,
+                      alamatKorban: kasus.alamatKorban,
+                      kecamatanKorban: kasus.kecamatanKorban,
+                      disabilitas: kasus.disabilitas,
+                      jenisDisabilitas: kasus.jenisDisabilitas
+                    }
+                  ];
+            const totalKorban = kasus.jumlahKorban || korbanList.length;
+
+            return (
+              <div className="mb-4">
+                <h4 className="font-bold underline mb-1">
+                  II. DATA KORBAN ({totalKorban} Orang)
+                </h4>
+                <div className="space-y-3">
+                  {korbanList.map((kItem, idx) => (
+                    <div key={`print-korban-${idx}`}>
+                      {korbanList.length > 1 && (
+                        <p className="text-xs font-bold mb-0.5">Korban ke-{idx + 1}:</p>
+                      )}
+                      <table className="w-full text-xs border-collapse">
+                        <tbody>
+                          <tr>
+                            <td className="w-48 py-1">Nama Korban</td>
+                            <td className="w-4">:</td>
+                            <td>
+                              {isAnonymized
+                                ? `${kItem.namaSamaran} (Privasi Terjaga)`
+                                : kItem.namaKorban}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-1">NIK</td>
+                            <td>:</td>
+                            <td>
+                              {isAnonymized ? '5316************' : kItem.nikKorban || '-'}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-1">Tempat / Tanggal Lahir</td>
+                            <td>:</td>
+                            <td>
+                              {[kItem.tempatLahirKorban, kItem.tanggalLahirKorban]
+                                .filter(Boolean)
+                                .join(', ') || '-'}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-1">Jenis Kelamin / Usia</td>
+                            <td>:</td>
+                            <td>
+                              {kItem.jenisKelaminKorban} / {kItem.usiaKorban} Tahun ({kItem.kategoriKorban})
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-1">Pendidikan / Pekerjaan</td>
+                            <td>:</td>
+                            <td>
+                              {kItem.pendidikanKorban || '-'} / {kItem.pekerjaanKorban || '-'}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-1">Alamat Domisili</td>
+                            <td>:</td>
+                            <td>
+                              {kItem.alamatKorban}, Kec. {kItem.kecamatanKorban}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-1">Penyandang Disabilitas</td>
+                            <td>:</td>
+                            <td>
+                              {kItem.disabilitas ? `Ya (${kItem.jenisDisabilitas || 'Ada'})` : 'Tidak Ada'}
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* III. Data Terduga Pelaku & Peristiwa */}
-          <div className="mb-4">
-            <h4 className="font-bold underline mb-1">III. PERISTIWA & TERDUGA PELAKU</h4>
-            <table className="w-full text-xs border-collapse">
-              <tbody>
-                <tr>
-                  <td className="w-48 py-1">Nama Terduga Pelaku</td>
-                  <td className="w-4">:</td>
-                  <td>
-                    {isAnonymized ? `Terlapor (${kasus.hubunganPelaku})` : kasus.namaPelaku}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-1">Tempat / Tanggal Lahir</td>
-                  <td>:</td>
-                  <td>
-                    {[kasus.tempatLahirPelaku, kasus.tanggalLahirPelaku].filter(Boolean).join(', ') || '-'}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-1">Hubungan dengan Korban</td>
-                  <td>:</td>
-                  <td>{kasus.hubunganPelaku}</td>
-                </tr>
-                <tr>
-                  <td className="py-1">Waktu Kejadian</td>
-                  <td>:</td>
-                  <td>{kasus.tanggalKejadian}</td>
-                </tr>
-                <tr>
-                  <td className="py-1">Tempat Kejadian (TKP)</td>
-                  <td>:</td>
-                  <td>
-                    {kasus.tempatKejadian} - Desa/Kel. {kasus.desaKelurahanTKP}, Kec. {kasus.kecamatanTKP}
-                  </td>
-                </tr>
-                <tr>
-                  <td className="py-1">Bentuk Kekerasan</td>
-                  <td>:</td>
-                  <td>{kasus.bentukKekerasan.join(', ')}</td>
-                </tr>
-                <tr>
-                  <td className="py-1">Tingkat Urgensi</td>
-                  <td>:</td>
-                  <td>{kasus.tingkatUrgensi}</td>
-                </tr>
-                <tr>
-                  <td className="py-1">Status Penanganan Terkini</td>
-                  <td>:</td>
-                  <td className="font-semibold">{kasus.statusPenanganan}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          {(() => {
+            const pelakuList =
+              kasus.daftarPelaku && kasus.daftarPelaku.length > 0
+                ? kasus.daftarPelaku
+                : [
+                    {
+                      namaPelaku: kasus.namaPelaku,
+                      tempatLahirPelaku: kasus.tempatLahirPelaku,
+                      tanggalLahirPelaku: kasus.tanggalLahirPelaku,
+                      usiaPelaku: kasus.usiaPelaku,
+                      jenisKelaminPelaku: kasus.jenisKelaminPelaku,
+                      hubunganPelaku: kasus.hubunganPelaku,
+                      pekerjaanPelaku: kasus.pekerjaanPelaku,
+                      domisiliPelaku: kasus.domisiliPelaku
+                    }
+                  ];
+            const totalPelaku = kasus.jumlahPelaku || pelakuList.length;
+
+            return (
+              <div className="mb-4">
+                <h4 className="font-bold underline mb-1">
+                  III. PERISTIWA & TERDUGA PELAKU ({totalPelaku} Orang)
+                </h4>
+                <div className="space-y-3 mb-2">
+                  {pelakuList.map((pItem, idx) => (
+                    <div key={`print-pelaku-${idx}`}>
+                      {pelakuList.length > 1 && (
+                        <p className="text-xs font-bold mb-0.5">Terduga Pelaku ke-{idx + 1}:</p>
+                      )}
+                      <table className="w-full text-xs border-collapse">
+                        <tbody>
+                          <tr>
+                            <td className="w-48 py-1">Nama Terduga Pelaku</td>
+                            <td className="w-4">:</td>
+                            <td>
+                              {isAnonymized
+                                ? `Terlapor (${pItem.hubunganPelaku})`
+                                : pItem.namaPelaku}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-1">Jenis Kelamin / Usia</td>
+                            <td>:</td>
+                            <td>
+                              {pItem.jenisKelaminPelaku || '-'}
+                              {pItem.usiaPelaku ? ` / ${pItem.usiaPelaku} Tahun` : ''}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-1">Tempat / Tanggal Lahir</td>
+                            <td>:</td>
+                            <td>
+                              {[pItem.tempatLahirPelaku, pItem.tanggalLahirPelaku]
+                                .filter(Boolean)
+                                .join(', ') || '-'}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-1">Hubungan dengan Korban</td>
+                            <td>:</td>
+                            <td>{pItem.hubunganPelaku}</td>
+                          </tr>
+                          {(pItem.pekerjaanPelaku || pItem.domisiliPelaku) && (
+                            <tr>
+                              <td className="py-1">Pekerjaan / Domisili</td>
+                              <td>:</td>
+                              <td>
+                                {[pItem.pekerjaanPelaku, pItem.domisiliPelaku]
+                                  .filter(Boolean)
+                                  .join(' - ')}
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  ))}
+                </div>
+
+                <table className="w-full text-xs border-collapse">
+                  <tbody>
+                    <tr>
+                      <td className="w-48 py-1">Waktu Kejadian</td>
+                      <td className="w-4">:</td>
+                      <td>{kasus.tanggalKejadian}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-1">Tempat Kejadian (TKP)</td>
+                      <td>:</td>
+                      <td>
+                        {kasus.tempatKejadian} - Desa/Kel. {kasus.desaKelurahanTKP}, Kec. {kasus.kecamatanTKP}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-1">Bentuk Kekerasan</td>
+                      <td>:</td>
+                      <td>{kasus.bentukKekerasan.join(', ')}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-1">Tingkat Urgensi</td>
+                      <td>:</td>
+                      <td>{kasus.tingkatUrgensi}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-1">Status Penanganan Terkini</td>
+                      <td>:</td>
+                      <td className="font-semibold">{kasus.statusPenanganan}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            );
+          })()}
 
           {/* IV. Tim Penanganan Terpadu (Synced Staff) */}
           <div className="mb-4">
@@ -363,22 +479,38 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
               </tr>
             </thead>
             <tbody>
-              {daftarKasus.map((item, idx) => (
-                <tr key={item.id}>
-                  <td className="border border-black p-1 text-center">{idx + 1}</td>
-                  <td className="border border-black p-1 font-mono">{item.nomorRegistrasi}</td>
-                  <td className="border border-black p-1">{item.tanggalLapor}</td>
-                  <td className="border border-black p-1 font-medium">
-                    {isAnonymized ? item.namaSamaran : item.namaKorban}
-                  </td>
-                  <td className="border border-black p-1 text-center">{item.usiaKorban} Th</td>
-                  <td className="border border-black p-1">{item.kecamatanTKP}</td>
-                  <td className="border border-black p-1">{item.bentukKekerasan.join(', ')}</td>
-                  <td className="border border-black p-1">{item.hubunganPelaku}</td>
-                  <td className="border border-black p-1">{item.petugasPendamping || '-'}</td>
-                  <td className="border border-black p-1">{item.statusPenanganan}</td>
-                </tr>
-              ))}
+              {daftarKasus.map((item, idx) => {
+                const victimCount = item.jumlahKorban || item.daftarKorban?.length || 1;
+                const perpCount = item.jumlahPelaku || item.daftarPelaku?.length || 1;
+                return (
+                  <tr key={item.id}>
+                    <td className="border border-black p-1 text-center">{idx + 1}</td>
+                    <td className="border border-black p-1 font-mono">{item.nomorRegistrasi}</td>
+                    <td className="border border-black p-1">{item.tanggalLapor}</td>
+                    <td className="border border-black p-1 font-medium">
+                      {isAnonymized ? item.namaSamaran : item.namaKorban}
+                      {victimCount > 1 && (
+                        <span className="block text-[10px] text-slate-600">
+                          (+{victimCount - 1} korban lainnya)
+                        </span>
+                      )}
+                    </td>
+                    <td className="border border-black p-1 text-center">{item.usiaKorban} Th</td>
+                    <td className="border border-black p-1">{item.kecamatanTKP}</td>
+                    <td className="border border-black p-1">{item.bentukKekerasan.join(', ')}</td>
+                    <td className="border border-black p-1">
+                      {item.hubunganPelaku}
+                      {perpCount > 1 && (
+                        <span className="block text-[10px] text-slate-600">
+                          (+{perpCount - 1} pelaku lainnya)
+                        </span>
+                      )}
+                    </td>
+                    <td className="border border-black p-1">{item.petugasPendamping || '-'}</td>
+                    <td className="border border-black p-1">{item.statusPenanganan}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
 

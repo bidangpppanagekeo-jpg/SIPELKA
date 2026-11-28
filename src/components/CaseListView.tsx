@@ -165,8 +165,24 @@ export const CaseListView: React.FC<CaseListViewProps> = ({
       if (filters.searchQuery.trim()) {
         const query = sanitizeInput(filters.searchQuery).toLowerCase();
         const matchReg = c.nomorRegistrasi.toLowerCase().includes(query);
-        const matchKorban = c.namaKorban.toLowerCase().includes(query) || c.namaSamaran.toLowerCase().includes(query);
-        const matchPelaku = c.namaPelaku.toLowerCase().includes(query);
+        const matchKorban =
+          c.namaKorban.toLowerCase().includes(query) ||
+          c.namaSamaran.toLowerCase().includes(query) ||
+          (c.nikKorban && c.nikKorban.toLowerCase().includes(query)) ||
+          (c.daftarKorban || []).some(
+            (k) =>
+              k.namaKorban.toLowerCase().includes(query) ||
+              k.namaSamaran.toLowerCase().includes(query) ||
+              (k.nikKorban && k.nikKorban.toLowerCase().includes(query))
+          );
+        const matchPelaku =
+          c.namaPelaku.toLowerCase().includes(query) ||
+          c.hubunganPelaku.toLowerCase().includes(query) ||
+          (c.daftarPelaku || []).some(
+            (p) =>
+              p.namaPelaku.toLowerCase().includes(query) ||
+              p.hubunganPelaku.toLowerCase().includes(query)
+          );
         const matchDesa = c.desaKelurahanTKP.toLowerCase().includes(query);
         const matchKronologi = c.ringkasanKronologi.toLowerCase().includes(query);
         const matchPetugas =
@@ -186,7 +202,11 @@ export const CaseListView: React.FC<CaseListViewProps> = ({
       }
 
       // Kategori Korban
-      if (filters.kategoriKorban && c.kategoriKorban !== filters.kategoriKorban) {
+      if (
+        filters.kategoriKorban &&
+        c.kategoriKorban !== filters.kategoriKorban &&
+        !(c.daftarKorban || []).some((k) => k.kategoriKorban === filters.kategoriKorban)
+      ) {
         return false;
       }
 
@@ -446,20 +466,37 @@ export const CaseListView: React.FC<CaseListViewProps> = ({
 
                     {/* Korban */}
                     <td className="py-3 px-4 align-top">
-                      <div className="font-semibold text-slate-900">
-                        {isAnonymized ? item.namaSamaran : item.namaKorban}
-                      </div>
-                      <div className="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
-                        <span>{item.kategoriKorban}</span>
-                        <span>·</span>
-                        <span>{item.usiaKorban} Th</span>
-                        {item.disabilitas && (
+                      {(() => {
+                        const victimCount = item.jumlahKorban || item.daftarKorban?.length || 1;
+                        return (
                           <>
-                            <span>·</span>
-                            <span className="text-amber-800 font-medium">Disabilitas</span>
+                            <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
+                              <span>{isAnonymized ? item.namaSamaran : item.namaKorban}</span>
+                              {victimCount > 1 && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200">
+                                  {victimCount} Korban
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <span>{item.kategoriKorban}</span>
+                              <span>·</span>
+                              <span>{item.usiaKorban} Th</span>
+                              {item.disabilitas && (
+                                <>
+                                  <span>·</span>
+                                  <span className="text-amber-800 font-medium">Disabilitas</span>
+                                </>
+                              )}
+                            </div>
+                            {victimCount > 1 && (
+                              <div className="text-[11px] text-purple-700 font-medium mt-0.5">
+                                +{victimCount - 1} korban lainnya
+                              </div>
+                            )}
                           </>
-                        )}
-                      </div>
+                        );
+                      })()}
                     </td>
 
                     {/* TKP */}
@@ -500,12 +537,29 @@ export const CaseListView: React.FC<CaseListViewProps> = ({
 
                     {/* Pelaku */}
                     <td className="py-3 px-4 align-top">
-                      <div className="text-slate-800">
-                        {isAnonymized ? 'Terlapor' : item.namaPelaku}
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {item.hubunganPelaku}
-                      </div>
+                      {(() => {
+                        const perpCount = item.jumlahPelaku || item.daftarPelaku?.length || 1;
+                        return (
+                          <>
+                            <div className="text-slate-800 font-medium flex flex-wrap items-center gap-1.5">
+                              <span>{isAnonymized ? 'Terlapor' : item.namaPelaku}</span>
+                              {perpCount > 1 && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                                  {perpCount} Pelaku
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                              {item.hubunganPelaku}
+                            </div>
+                            {perpCount > 1 && (
+                              <div className="text-[11px] text-amber-700 font-medium mt-0.5">
+                                +{perpCount - 1} pelaku lainnya
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
                     </td>
 
                     {/* Status Layanan & Urgensi (Riwayat Status Penanganan Kronologis hingga Status Akhir) */}
@@ -646,6 +700,8 @@ export const CaseListView: React.FC<CaseListViewProps> = ({
                   </div>
                   <div className="text-rose-900 font-medium">
                     Korban: {isAnonymized ? itemToDelete.namaSamaran : itemToDelete.namaKorban} ({itemToDelete.usiaKorban} Th)
+                    {(itemToDelete.jumlahKorban || itemToDelete.daftarKorban?.length || 1) > 1 &&
+                      ` (+${(itemToDelete.jumlahKorban || itemToDelete.daftarKorban?.length || 1) - 1} korban lainnya)`}
                   </div>
                 </div>
               )}

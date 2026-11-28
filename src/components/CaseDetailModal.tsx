@@ -97,13 +97,55 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
     setShowAddNoteForm(false);
   };
 
+  const daftarKorbanList =
+    kasus.daftarKorban && kasus.daftarKorban.length > 0
+      ? kasus.daftarKorban
+      : [
+          {
+            namaKorban: kasus.namaKorban,
+            namaSamaran: kasus.namaSamaran,
+            nikKorban: kasus.nikKorban,
+            tempatLahirKorban: kasus.tempatLahirKorban,
+            tanggalLahirKorban: kasus.tanggalLahirKorban,
+            jenisKelaminKorban: kasus.jenisKelaminKorban,
+            usiaKorban: kasus.usiaKorban,
+            kategoriKorban: kasus.kategoriKorban,
+            pendidikanKorban: kasus.pendidikanKorban,
+            pekerjaanKorban: kasus.pekerjaanKorban,
+            alamatKorban: kasus.alamatKorban,
+            kecamatanKorban: kasus.kecamatanKorban,
+            desaKelurahanKorban: kasus.desaKelurahanKorban,
+            rtRwKorban: kasus.rtRwKorban,
+            disabilitas: kasus.disabilitas,
+            jenisDisabilitas: kasus.jenisDisabilitas
+          }
+        ];
+  const jumlahKorban = kasus.jumlahKorban || daftarKorbanList.length;
+
+  const daftarPelakuList =
+    kasus.daftarPelaku && kasus.daftarPelaku.length > 0
+      ? kasus.daftarPelaku
+      : [
+          {
+            namaPelaku: kasus.namaPelaku,
+            tempatLahirPelaku: kasus.tempatLahirPelaku,
+            tanggalLahirPelaku: kasus.tanggalLahirPelaku,
+            usiaPelaku: kasus.usiaPelaku,
+            jenisKelaminPelaku: kasus.jenisKelaminPelaku,
+            hubunganPelaku: kasus.hubunganPelaku,
+            pekerjaanPelaku: kasus.pekerjaanPelaku,
+            domisiliPelaku: kasus.domisiliPelaku
+          }
+        ];
+  const jumlahPelaku = kasus.jumlahPelaku || daftarPelakuList.length;
+
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
         {/* Modal Top Header */}
         <div className="p-5 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="font-mono text-xs font-bold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200 tabular-nums">
                 {kasus.nomorRegistrasi}
               </span>
@@ -118,11 +160,26 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
               >
                 Urgensi: {kasus.tingkatUrgensi}
               </span>
+              {jumlahKorban > 1 && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200">
+                  {jumlahKorban} Korban
+                </span>
+              )}
+              {jumlahPelaku > 1 && (
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                  {jumlahPelaku} Pelaku
+                </span>
+              )}
             </div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900">
               {isAnonymized ? kasus.namaSamaran : kasus.namaKorban}
+              {jumlahKorban > 1 && (
+                <span className="text-xs font-semibold text-purple-700 ml-2">
+                  (+{jumlahKorban - 1} korban lainnya)
+                </span>
+              )}
             </h2>
-            <div className="text-xs text-slate-500 flex items-center gap-2">
+            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
               <span>{kasus.kategoriKorban}</span>
               <span>·</span>
               <span>TKP: Kec. {kasus.kecamatanTKP}, {kasus.desaKelurahanTKP}</span>
@@ -361,88 +418,142 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
               </div>
 
               {/* Data Korban */}
-              <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                <h3 className="font-bold text-slate-900 flex items-center gap-2 text-xs uppercase tracking-wide">
-                  <Shield className="w-4 h-4 text-indigo-600" />
-                  Data Korban
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs pt-1">
-                  <div>
-                    <span className="text-slate-500">Nama Lengkap / Resmi:</span>
-                    <p className="font-semibold text-slate-900">
-                      {isAnonymized ? kasus.namaSamaran : kasus.namaKorban}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">NIK:</span>
-                    <p className="font-mono text-slate-800">
-                      {isAnonymized ? '5316************' : kasus.nikKorban || '-'}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Tempat / Tanggal Lahir:</span>
-                    <p className="font-medium text-slate-800">
-                      {[kasus.tempatLahirKorban, kasus.tanggalLahirKorban].filter(Boolean).join(', ') || '-'}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Jenis Kelamin / Usia:</span>
-                    <p className="font-semibold text-slate-800">
-                      {kasus.jenisKelaminKorban} ({kasus.usiaKorban} Tahun)
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Kategori:</span>
-                    <p className="font-medium text-slate-800">{kasus.kategoriKorban}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Disabilitas:</span>
-                    <p className="font-medium text-slate-800">
-                      {kasus.disabilitas ? `Ya (${kasus.jenisDisabilitas})` : 'Tidak'}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Pendidikan / Pekerjaan:</span>
-                    <p className="font-medium text-slate-800">
-                      {kasus.pendidikanKorban} / {kasus.pekerjaanKorban}
-                    </p>
-                  </div>
-                  <div className="col-span-2">
-                    <span className="text-slate-500">Alamat Domisili:</span>
-                    <p className="font-medium text-slate-800">
-                      {kasus.alamatKorban || '-'}, Kec. {kasus.kecamatanKorban}, Kab. Nagekeo
-                    </p>
-                  </div>
+              <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-slate-900 flex items-center gap-2 text-xs uppercase tracking-wide">
+                    <Shield className="w-4 h-4 text-indigo-600" />
+                    Data Korban
+                  </h3>
+                  <span className="text-[11px] font-bold text-indigo-900 bg-indigo-100 border border-indigo-200 px-2.5 py-0.5 rounded-lg">
+                    Jumlah Korban: {jumlahKorban} Orang
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {daftarKorbanList.map((kItem, idx) => (
+                    <div
+                      key={`detail-korban-${idx}`}
+                      className="p-3.5 bg-white rounded-lg border border-slate-200 space-y-2"
+                    >
+                      {daftarKorbanList.length > 1 && (
+                        <div className="text-[11px] font-bold text-indigo-900 border-b border-slate-100 pb-1.5">
+                          Korban ke-{idx + 1}
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs pt-0.5">
+                        <div>
+                          <span className="text-slate-500">Nama Lengkap / Resmi:</span>
+                          <p className="font-semibold text-slate-900">
+                            {isAnonymized ? kItem.namaSamaran : kItem.namaKorban}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">NIK:</span>
+                          <p className="font-mono text-slate-800">
+                            {isAnonymized ? '5316************' : kItem.nikKorban || '-'}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Tempat / Tanggal Lahir:</span>
+                          <p className="font-medium text-slate-800">
+                            {[kItem.tempatLahirKorban, kItem.tanggalLahirKorban].filter(Boolean).join(', ') || '-'}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Jenis Kelamin / Usia:</span>
+                          <p className="font-semibold text-slate-800">
+                            {kItem.jenisKelaminKorban} ({kItem.usiaKorban} Tahun)
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Kategori:</span>
+                          <p className="font-medium text-slate-800">{kItem.kategoriKorban}</p>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Disabilitas:</span>
+                          <p className="font-medium text-slate-800">
+                            {kItem.disabilitas ? `Ya (${kItem.jenisDisabilitas || '-'})` : 'Tidak'}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Pendidikan / Pekerjaan:</span>
+                          <p className="font-medium text-slate-800">
+                            {kItem.pendidikanKorban || '-'} / {kItem.pekerjaanKorban || '-'}
+                          </p>
+                        </div>
+                        <div className="col-span-2">
+                          <span className="text-slate-500">Alamat Domisili:</span>
+                          <p className="font-medium text-slate-800">
+                            {kItem.alamatKorban || '-'}, Kec. {kItem.kecamatanKorban}, Kab. Nagekeo
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 
               {/* Data Terlapor / Pelaku */}
-              <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                <h3 className="font-bold text-slate-900 flex items-center gap-2 text-xs uppercase tracking-wide">
-                  <AlertTriangle className="w-4 h-4 text-amber-600" />
-                  Data Terlapor / Terduga Pelaku & TKP
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs pt-1">
-                  <div>
-                    <span className="text-slate-500">Nama Terlapor:</span>
-                    <p className="font-semibold text-slate-800">
-                      {isAnonymized ? 'Terlapor (' + kasus.hubunganPelaku + ')' : kasus.namaPelaku}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Hubungan dengan Korban:</span>
-                    <p className="font-semibold text-slate-800">{kasus.hubunganPelaku}</p>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Tempat / Tanggal Lahir Terlapor:</span>
-                    <p className="font-medium text-slate-800">
-                      {[kasus.tempatLahirPelaku, kasus.tanggalLahirPelaku].filter(Boolean).join(', ') || '-'}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-slate-500">Usia Terlapor:</span>
-                    <p className="text-slate-800">{kasus.usiaPelaku ? `${kasus.usiaPelaku} Tahun` : '-'}</p>
-                  </div>
+              <div className="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-bold text-slate-900 flex items-center gap-2 text-xs uppercase tracking-wide">
+                    <AlertTriangle className="w-4 h-4 text-amber-600" />
+                    Data Terlapor / Terduga Pelaku & TKP
+                  </h3>
+                  <span className="text-[11px] font-bold text-amber-900 bg-amber-100 border border-amber-200 px-2.5 py-0.5 rounded-lg">
+                    Jumlah Pelaku: {jumlahPelaku} Orang
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {daftarPelakuList.map((pItem, idx) => (
+                    <div
+                      key={`detail-pelaku-${idx}`}
+                      className="p-3.5 bg-white rounded-lg border border-slate-200 space-y-2"
+                    >
+                      {daftarPelakuList.length > 1 && (
+                        <div className="text-[11px] font-bold text-amber-900 border-b border-slate-100 pb-1.5">
+                          Terlapor / Pelaku ke-{idx + 1}
+                        </div>
+                      )}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs pt-0.5">
+                        <div>
+                          <span className="text-slate-500">Nama Terlapor:</span>
+                          <p className="font-semibold text-slate-800">
+                            {isAnonymized ? 'Terlapor (' + pItem.hubunganPelaku + ')' : pItem.namaPelaku}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Hubungan dengan Korban:</span>
+                          <p className="font-semibold text-slate-800">{pItem.hubunganPelaku}</p>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Jenis Kelamin:</span>
+                          <p className="font-medium text-slate-800">{pItem.jenisKelaminPelaku || '-'}</p>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Tempat / Tanggal Lahir Terlapor:</span>
+                          <p className="font-medium text-slate-800">
+                            {[pItem.tempatLahirPelaku, pItem.tanggalLahirPelaku].filter(Boolean).join(', ') || '-'}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Usia Terlapor:</span>
+                          <p className="text-slate-800">{pItem.usiaPelaku ? `${pItem.usiaPelaku} Tahun` : '-'}</p>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Pekerjaan / Domisili:</span>
+                          <p className="font-medium text-slate-800">
+                            {[pItem.pekerjaanPelaku, pItem.domisiliPelaku].filter(Boolean).join(' · ') || '-'}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Informasi TKP Kejadian */}
+                <div className="p-3.5 bg-white rounded-lg border border-slate-200 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                   <div>
                     <span className="text-slate-500">Tanggal Kejadian:</span>
                     <p className="font-medium text-slate-800">{kasus.tanggalKejadian}</p>

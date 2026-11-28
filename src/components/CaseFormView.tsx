@@ -7,7 +7,10 @@ import {
   StatusPenanganan,
   TempatKejadian,
   HubunganPelaku,
-  PegawaiSIPELKA
+  PegawaiSIPELKA,
+  DataKorbanItem,
+  DataPelakuItem,
+  KategoriKorban
 } from '../types';
 import {
   DAFTAR_KECAMATAN,
@@ -120,6 +123,111 @@ const LAYANAN_OPTIONS = [
   'Bantuan Hukum / Pengacara Pro Bono'
 ];
 
+interface KorbanFormEntry extends DataKorbanItem {
+  isCustomPendidikan: boolean;
+  customPendidikan: string;
+  autoSamaran: boolean;
+}
+
+interface PelakuFormEntry extends DataPelakuItem {
+  isCustomHubunganPelaku: boolean;
+  customHubunganPelaku: string;
+}
+
+function buildAutoSamaran(nama: string, usia: number, jk: 'Perempuan' | 'Laki-laki'): string {
+  const parts = nama.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  const initials = parts.map((p) => p[0]?.toUpperCase()).join('');
+  const prefix = usia < 18 ? 'An.' : jk === 'Perempuan' ? 'Ny./Nn.' : 'Tn.';
+  return `${prefix} ${initials} (${usia || ''} th)`;
+}
+
+function createEmptyKorbanEntry(): KorbanFormEntry {
+  return {
+    namaKorban: '',
+    namaSamaran: '',
+    nikKorban: '',
+    tempatLahirKorban: '',
+    tanggalLahirKorban: '',
+    jenisKelaminKorban: 'Perempuan',
+    usiaKorban: 18,
+    kategoriKorban: 'Perempuan Dewasa',
+    pendidikanKorban: 'SMA',
+    pekerjaanKorban: 'Ibu Rumah Tangga',
+    alamatKorban: '',
+    kecamatanKorban: 'Aesesa',
+    desaKelurahanKorban: 'Kelurahan Danga',
+    rtRwKorban: '',
+    disabilitas: false,
+    jenisDisabilitas: '',
+    isCustomPendidikan: false,
+    customPendidikan: '',
+    autoSamaran: true
+  };
+}
+
+function createEmptyPelakuEntry(): PelakuFormEntry {
+  return {
+    namaPelaku: '',
+    tempatLahirPelaku: '',
+    tanggalLahirPelaku: '',
+    usiaPelaku: 30,
+    jenisKelaminPelaku: 'Laki-laki',
+    hubunganPelaku: 'Suami / Pasangan',
+    pekerjaanPelaku: '',
+    domisiliPelaku: '',
+    isCustomHubunganPelaku: false,
+    customHubunganPelaku: ''
+  };
+}
+
+function mapKorbanToFormEntry(item: Partial<DataKorbanItem>, hasInitialSamaran: boolean): KorbanFormEntry {
+  const pendidikan = item.pendidikanKorban || 'SMA';
+  const isCustom =
+    pendidikan === 'Lainnya' ||
+    !(PENDIDIKAN_PRESET_OPTIONS as readonly string[]).includes(pendidikan);
+  return {
+    namaKorban: item.namaKorban || '',
+    namaSamaran: item.namaSamaran || '',
+    nikKorban: item.nikKorban || '',
+    tempatLahirKorban: item.tempatLahirKorban || '',
+    tanggalLahirKorban: item.tanggalLahirKorban || '',
+    jenisKelaminKorban: item.jenisKelaminKorban || 'Perempuan',
+    usiaKorban: item.usiaKorban ?? 18,
+    kategoriKorban: item.kategoriKorban || 'Perempuan Dewasa',
+    pendidikanKorban: isCustom ? 'Lainnya' : pendidikan,
+    pekerjaanKorban: item.pekerjaanKorban || 'Ibu Rumah Tangga',
+    alamatKorban: item.alamatKorban || '',
+    kecamatanKorban: item.kecamatanKorban || 'Aesesa',
+    desaKelurahanKorban: item.desaKelurahanKorban || 'Kelurahan Danga',
+    rtRwKorban: item.rtRwKorban || '',
+    disabilitas: Boolean(item.disabilitas),
+    jenisDisabilitas: item.jenisDisabilitas || '',
+    isCustomPendidikan: isCustom,
+    customPendidikan: isCustom && pendidikan !== 'Lainnya' ? pendidikan : '',
+    autoSamaran: !hasInitialSamaran
+  };
+}
+
+function mapPelakuToFormEntry(item: Partial<DataPelakuItem>): PelakuFormEntry {
+  const hubungan = item.hubunganPelaku || 'Suami / Pasangan';
+  const isCustom =
+    hubungan === 'Lainnya' ||
+    !(HUBUNGAN_PELAKU_PRESET_OPTIONS as readonly string[]).includes(hubungan);
+  return {
+    namaPelaku: item.namaPelaku || '',
+    tempatLahirPelaku: item.tempatLahirPelaku || '',
+    tanggalLahirPelaku: item.tanggalLahirPelaku || '',
+    usiaPelaku: item.usiaPelaku ?? 30,
+    jenisKelaminPelaku: item.jenisKelaminPelaku || 'Laki-laki',
+    hubunganPelaku: (isCustom ? 'Lainnya' : hubungan) as HubunganPelaku,
+    pekerjaanPelaku: item.pekerjaanPelaku || '',
+    domisiliPelaku: item.domisiliPelaku || '',
+    isCustomHubunganPelaku: isCustom,
+    customHubunganPelaku: isCustom && hubungan !== 'Lainnya' ? String(hubungan) : ''
+  };
+}
+
 export const CaseFormView: React.FC<CaseFormViewProps> = ({
   initialCase,
   allCases,
@@ -146,16 +254,6 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
     initHubunganPelapor === 'Lainnya' ||
     !(HUBUNGAN_PELAPOR_PRESET_OPTIONS as readonly string[]).includes(initHubunganPelapor);
 
-  const initPendidikan = initialCase?.pendidikanKorban || 'SMA';
-  const initPendidikanIsCustom =
-    initPendidikan === 'Lainnya' ||
-    !(PENDIDIKAN_PRESET_OPTIONS as readonly string[]).includes(initPendidikan);
-
-  const initHubunganPelaku = initialCase?.hubunganPelaku || 'Suami / Pasangan';
-  const initHubunganPelakuIsCustom =
-    initHubunganPelaku === 'Lainnya' ||
-    !(HUBUNGAN_PELAKU_PRESET_OPTIONS as readonly string[]).includes(initHubunganPelaku);
-
   const initTempatKejadian = initialCase?.tempatKejadian || 'Rumah Tangga (KDRT)';
   const initTempatKejadianIsCustom =
     initTempatKejadian === 'Lainnya' ||
@@ -166,20 +264,36 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
     initHubunganPelaporIsCustom && initHubunganPelapor !== 'Lainnya' ? initHubunganPelapor : ''
   );
 
-  const [isCustomPendidikan, setIsCustomPendidikan] = useState<boolean>(initPendidikanIsCustom);
-  const [customPendidikan, setCustomPendidikan] = useState<string>(
-    initPendidikanIsCustom && initPendidikan !== 'Lainnya' ? initPendidikan : ''
-  );
-
-  const [isCustomHubunganPelaku, setIsCustomHubunganPelaku] = useState<boolean>(initHubunganPelakuIsCustom);
-  const [customHubunganPelaku, setCustomHubunganPelaku] = useState<string>(
-    initHubunganPelakuIsCustom && initHubunganPelaku !== 'Lainnya' ? initHubunganPelaku : ''
-  );
-
   const [isCustomTempatKejadian, setIsCustomTempatKejadian] = useState<boolean>(initTempatKejadianIsCustom);
   const [customTempatKejadian, setCustomTempatKejadian] = useState<string>(
     initTempatKejadianIsCustom && initTempatKejadian !== 'Lainnya' ? initTempatKejadian : ''
   );
+
+  // Jumlah & daftar Korban (wajib isi jumlah terlebih dahulu sebelum menginput data korban)
+  const initialKorbanEntries: KorbanFormEntry[] = initialCase
+    ? (initialCase.daftarKorban && initialCase.daftarKorban.length > 0
+        ? initialCase.daftarKorban
+        : [initialCase]
+      ).map((k) => mapKorbanToFormEntry(k, Boolean(k.namaSamaran)))
+    : [];
+
+  const [jumlahKorbanInput, setJumlahKorbanInput] = useState<string>(
+    initialCase ? String(Math.max(initialCase.jumlahKorban || 0, initialKorbanEntries.length, 1)) : ''
+  );
+  const [korbanList, setKorbanList] = useState<KorbanFormEntry[]>(initialKorbanEntries);
+
+  // Jumlah & daftar Pelaku (wajib isi jumlah terlebih dahulu sebelum menginput data pelaku)
+  const initialPelakuEntries: PelakuFormEntry[] = initialCase
+    ? (initialCase.daftarPelaku && initialCase.daftarPelaku.length > 0
+        ? initialCase.daftarPelaku
+        : [initialCase]
+      ).map((p) => mapPelakuToFormEntry(p))
+    : [];
+
+  const [jumlahPelakuInput, setJumlahPelakuInput] = useState<string>(
+    initialCase ? String(Math.max(initialCase.jumlahPelaku || 0, initialPelakuEntries.length, 1)) : ''
+  );
+  const [pelakuList, setPelakuList] = useState<PelakuFormEntry[]>(initialPelakuEntries);
 
   const [formData, setFormData] = useState<Partial<KasusKekerasan>>({
     id: initialCase?.id || `KASUS-${Date.now()}`,
@@ -194,39 +308,13 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
     hubunganPelaporDenganKorban: initHubunganPelapor,
     kontakPelapor: initialCase?.kontakPelapor || '',
 
-    namaKorban: initialCase?.namaKorban || '',
-    namaSamaran: initialCase?.namaSamaran || '',
-    nikKorban: initialCase?.nikKorban || '',
-    tempatLahirKorban: initialCase?.tempatLahirKorban || '',
-    tanggalLahirKorban: initialCase?.tanggalLahirKorban || '',
-    jenisKelaminKorban: initialCase?.jenisKelaminKorban || 'Perempuan',
-    usiaKorban: initialCase?.usiaKorban || 18,
-    kategoriKorban: initialCase?.kategoriKorban || 'Perempuan Dewasa',
-    pendidikanKorban: initPendidikan,
-    pekerjaanKorban: initialCase?.pekerjaanKorban || 'Ibu Rumah Tangga',
-    alamatKorban: initialCase?.alamatKorban || '',
-    kecamatanKorban: initialCase?.kecamatanKorban || 'Aesesa',
-    desaKelurahanKorban: initialCase?.desaKelurahanKorban || 'Kelurahan Danga',
-    rtRwKorban: initialCase?.rtRwKorban || '',
-    disabilitas: initialCase?.disabilitas || false,
-    jenisDisabilitas: initialCase?.jenisDisabilitas || '',
-
-    namaPelaku: initialCase?.namaPelaku || '',
-    tempatLahirPelaku: initialCase?.tempatLahirPelaku || '',
-    tanggalLahirPelaku: initialCase?.tanggalLahirPelaku || '',
-    usiaPelaku: initialCase?.usiaPelaku || 30,
-    jenisKelaminPelaku: initialCase?.jenisKelaminPelaku || 'Laki-laki',
-    hubunganPelaku: initHubunganPelaku,
-    pekerjaanPelaku: initialCase?.pekerjaanPelaku || '',
-    domisiliPelaku: initialCase?.domisiliPelaku || '',
-
     bentukKekerasan: initialCase?.bentukKekerasan || ['Kekerasan Fisik'],
     ringkasanKronologi: initialCase?.ringkasanKronologi || '',
     dampakKorban: initialCase?.dampakKorban || ['Trauma emosional'],
 
     tingkatUrgensi: initialCase?.tingkatUrgensi || 'Sedang',
     statusPenanganan: initialCase?.statusPenanganan || 'Pengaduan Masuk',
-    
+
     // Sinkronisasi Pegawai & Tim Penanganan
     petugasPendamping: initialCase?.petugasPendamping || defaultPppa?.nama || 'Katarina Ose Wea, S.Tr.Sos',
     petugasPendampingId: initialCase?.petugasPendampingId || defaultPppa?.id || '',
@@ -244,7 +332,6 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
     keteranganTambahan: initialCase?.keteranganTambahan || ''
   });
 
-  const [dampakInput, setDampakInput] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [showQuickGuide, setShowQuickGuide] = useState(false);
 
@@ -258,32 +345,52 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
     }
   }, [allCases, isEditing]);
 
-  // Auto-generate initials for namaSamaran when namaKorban changes if not manually set
-  useEffect(() => {
-    if (!initialCase && formData.namaKorban && !formData.namaSamaran) {
-      const parts = formData.namaKorban.trim().split(/\s+/);
-      const initials = parts.map((p) => p[0]?.toUpperCase()).join('');
-      const prefix = (formData.usiaKorban || 0) < 18 ? 'An.' : formData.jenisKelaminKorban === 'Perempuan' ? 'Ny./Nn.' : 'Tn.';
-      setFormData((prev) => ({
-        ...prev,
-        namaSamaran: `${prefix} ${initials} (${formData.usiaKorban || ''} th)`
-      }));
+  const handleJumlahKorbanChange = (rawValue: string) => {
+    const cleaned = rawValue.replace(/[^\d]/g, '');
+    if (!cleaned) {
+      setJumlahKorbanInput('');
+      setKorbanList([]);
+      return;
     }
-  }, [formData.namaKorban, formData.usiaKorban, formData.jenisKelaminKorban, initialCase]);
+    const parsed = Math.min(Math.max(parseInt(cleaned, 10) || 0, 1), 50);
+    setJumlahKorbanInput(String(parsed));
+    setKorbanList((prev) => {
+      if (prev.length === parsed) return prev;
+      if (prev.length > parsed) return prev.slice(0, parsed);
+      const next = [...prev];
+      while (next.length < parsed) {
+        next.push(createEmptyKorbanEntry());
+      }
+      return next;
+    });
+  };
 
-  // Adjust KategoriKorban automatically when usia changes
-  const handleUsiaChange = (age: number) => {
-    let cat = formData.kategoriKorban;
-    if (age < 18) {
-      cat = formData.jenisKelaminKorban === 'Perempuan' ? 'Anak Perempuan' : 'Anak Laki-Laki';
-    } else {
-      cat = formData.jenisKelaminKorban === 'Perempuan' ? 'Perempuan Dewasa' : 'Perempuan Dewasa';
+  const handleJumlahPelakuChange = (rawValue: string) => {
+    const cleaned = rawValue.replace(/[^\d]/g, '');
+    if (!cleaned) {
+      setJumlahPelakuInput('');
+      setPelakuList([]);
+      return;
     }
-    setFormData((prev) => ({
-      ...prev,
-      usiaKorban: age,
-      kategoriKorban: prev.disabilitas ? 'Disabilitas / Rentan' : cat
-    }));
+    const parsed = Math.min(Math.max(parseInt(cleaned, 10) || 0, 1), 50);
+    setJumlahPelakuInput(String(parsed));
+    setPelakuList((prev) => {
+      if (prev.length === parsed) return prev;
+      if (prev.length > parsed) return prev.slice(0, parsed);
+      const next = [...prev];
+      while (next.length < parsed) {
+        next.push(createEmptyPelakuEntry());
+      }
+      return next;
+    });
+  };
+
+  const updateKorbanAt = (index: number, updater: (prev: KorbanFormEntry) => KorbanFormEntry) => {
+    setKorbanList((prev) => prev.map((item, i) => (i === index ? updater(item) : item)));
+  };
+
+  const updatePelakuAt = (index: number, updater: (prev: PelakuFormEntry) => PelakuFormEntry) => {
+    setPelakuList((prev) => prev.map((item, i) => (i === index ? updater(item) : item)));
   };
 
   // Toggle Bentuk Kekerasan
@@ -315,14 +422,6 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
     e.preventDefault();
     setErrorMessage('');
 
-    if (!formData.namaKorban?.trim()) {
-      setErrorMessage('Nama korban wajib diisi.');
-      return;
-    }
-    if (!formData.ringkasanKronologi?.trim()) {
-      setErrorMessage('Ringkasan kronologi kejadian wajib diisi untuk asesmen penanganan.');
-      return;
-    }
     if (!formData.namaPelapor?.trim()) {
       setErrorMessage('Nama pelapor wajib diisi.');
       return;
@@ -331,31 +430,68 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
       setErrorMessage('Silakan isi manual hubungan pelapor dengan korban.');
       return;
     }
-    if (isCustomPendidikan && !customPendidikan.trim()) {
-      setErrorMessage('Silakan isi manual pendidikan terakhir korban.');
+
+    if (korbanList.length < 1) {
+      setErrorMessage('Silakan isi Jumlah Korban terlebih dahulu (minimal 1 orang) dan lengkapi data korban.');
       return;
     }
-    if (isCustomHubunganPelaku && !customHubunganPelaku.trim()) {
-      setErrorMessage('Silakan isi manual hubungan pelaku dengan korban.');
+    for (let i = 0; i < korbanList.length; i++) {
+      const k = korbanList[i];
+      if (!k.namaKorban.trim()) {
+        setErrorMessage(`Nama Lengkap Korban ke-${i + 1} wajib diisi.`);
+        return;
+      }
+      if (k.isCustomPendidikan && !k.customPendidikan.trim()) {
+        setErrorMessage(`Silakan isi manual pendidikan terakhir untuk Korban ke-${i + 1}.`);
+        return;
+      }
+    }
+
+    if (pelakuList.length < 1) {
+      setErrorMessage('Silakan isi Jumlah Pelaku terlebih dahulu (minimal 1 orang) dan lengkapi data pelaku.');
       return;
     }
+    for (let i = 0; i < pelakuList.length; i++) {
+      const p = pelakuList[i];
+      if (!p.namaPelaku.trim()) {
+        setErrorMessage(`Nama Terlapor / Terduga Pelaku ke-${i + 1} wajib diisi.`);
+        return;
+      }
+      if (p.isCustomHubunganPelaku && !p.customHubunganPelaku.trim()) {
+        setErrorMessage(`Silakan isi manual hubungan Pelaku ke-${i + 1} dengan korban.`);
+        return;
+      }
+    }
+
     if (isCustomTempatKejadian && !customTempatKejadian.trim()) {
       setErrorMessage('Silakan isi manual kategori tempat kejadian.');
+      return;
+    }
+    if (!formData.ringkasanKronologi?.trim()) {
+      setErrorMessage('Ringkasan kronologi kejadian wajib diisi untuk asesmen penanganan.');
       return;
     }
 
     // Cyber Security Check: Pindai seluruh isian terhadap SQL Injection & XSS
     const fieldsToCheck = [
-      formData.namaKorban || '',
       formData.namaPelapor || '',
-      formData.namaPelaku || '',
       formData.ringkasanKronologi || '',
       formData.keteranganTambahan || '',
-      formData.nikKorban || '',
       customHubunganPelapor,
-      customPendidikan,
-      customHubunganPelaku,
-      customTempatKejadian
+      customTempatKejadian,
+      ...korbanList.flatMap((k) => [
+        k.namaKorban,
+        k.nikKorban || '',
+        k.tempatLahirKorban || '',
+        k.customPendidikan,
+        k.rtRwKorban || ''
+      ]),
+      ...pelakuList.flatMap((p) => [
+        p.namaPelaku,
+        p.tempatLahirPelaku || '',
+        p.customHubunganPelaku,
+        p.domisiliPelaku || ''
+      ])
     ];
 
     for (const text of fieldsToCheck) {
@@ -365,27 +501,67 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
       }
     }
 
-    const constructedAlamat = `${formData.rtRwKorban ? `RT/RW ${formData.rtRwKorban}, ` : ''}${formData.desaKelurahanKorban ? `${formData.desaKelurahanKorban}, ` : ''}Kec. ${formData.kecamatanKorban || 'Aesesa'}`;
+    const resolvedKorbanList: DataKorbanItem[] = korbanList.map((k) => {
+      const constructedAlamat = `${k.rtRwKorban ? `RT/RW ${k.rtRwKorban}, ` : ''}${k.desaKelurahanKorban ? `${k.desaKelurahanKorban}, ` : ''}Kec. ${k.kecamatanKorban || 'Aesesa'}`;
+      const resolvedSamaran =
+        k.namaSamaran.trim() ||
+        buildAutoSamaran(k.namaKorban, k.usiaKorban, k.jenisKelaminKorban) ||
+        'Korban';
+      return {
+        namaKorban: k.namaKorban.trim(),
+        namaSamaran: resolvedSamaran,
+        nikKorban: k.nikKorban || '',
+        tempatLahirKorban: k.tempatLahirKorban || '',
+        tanggalLahirKorban: k.tanggalLahirKorban || '',
+        jenisKelaminKorban: k.jenisKelaminKorban,
+        usiaKorban: k.usiaKorban,
+        kategoriKorban: k.kategoriKorban,
+        pendidikanKorban: k.isCustomPendidikan ? k.customPendidikan.trim() : k.pendidikanKorban,
+        pekerjaanKorban: k.pekerjaanKorban,
+        alamatKorban: constructedAlamat,
+        kecamatanKorban: k.kecamatanKorban,
+        desaKelurahanKorban: k.desaKelurahanKorban,
+        rtRwKorban: k.rtRwKorban || '',
+        disabilitas: k.disabilitas,
+        jenisDisabilitas: k.disabilitas ? k.jenisDisabilitas || '' : ''
+      };
+    });
+
+    const resolvedPelakuList: DataPelakuItem[] = pelakuList.map((p) => ({
+      namaPelaku: p.namaPelaku.trim(),
+      tempatLahirPelaku: p.tempatLahirPelaku || '',
+      tanggalLahirPelaku: p.tanggalLahirPelaku || '',
+      usiaPelaku: p.usiaPelaku,
+      jenisKelaminPelaku: p.jenisKelaminPelaku,
+      hubunganPelaku: (p.isCustomHubunganPelaku
+        ? p.customHubunganPelaku.trim()
+        : p.hubunganPelaku) as HubunganPelaku,
+      pekerjaanPelaku: p.pekerjaanPelaku || '',
+      domisiliPelaku: p.domisiliPelaku || ''
+    }));
+
+    const primaryKorban = resolvedKorbanList[0];
+    const primaryPelaku = resolvedPelakuList[0];
+
     const finalNomorRegistrasi = isEditing
       ? formData.nomorRegistrasi || generateRegistrationNumber(allCases)
       : generateRegistrationNumber(allCases, new Date());
 
-    const formWithResolvedFields = {
+    const formWithResolvedFields: Partial<KasusKekerasan> = {
       ...formData,
       nomorRegistrasi: finalNomorRegistrasi,
       hubunganPelaporDenganKorban: isCustomHubunganPelapor
         ? customHubunganPelapor.trim()
         : formData.hubunganPelaporDenganKorban,
-      pendidikanKorban: isCustomPendidikan
-        ? customPendidikan.trim()
-        : formData.pendidikanKorban,
-      hubunganPelaku: (isCustomHubunganPelaku
-        ? customHubunganPelaku.trim()
-        : formData.hubunganPelaku) as HubunganPelaku,
       tempatKejadian: (isCustomTempatKejadian
         ? customTempatKejadian.trim()
         : formData.tempatKejadian) as TempatKejadian,
-      alamatKorban: constructedAlamat
+      jumlahKorban: resolvedKorbanList.length,
+      daftarKorban: resolvedKorbanList,
+      ...primaryKorban,
+      jumlahPelaku: resolvedPelakuList.length,
+      daftarPelaku: resolvedPelakuList,
+      ...primaryPelaku
     };
 
     const sanitizedFormData = sanitizeObjectData(formWithResolvedFields);
@@ -771,7 +947,7 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
           </div>
 
           <div className="relative z-10 space-y-4">
-          <div className="pb-1 flex items-center justify-between gap-3">
+          <div className="pb-1 flex flex-wrap items-center justify-between gap-3">
             <div className="inline-flex items-center gap-3 bg-white/95 backdrop-blur-xs px-4 py-2.5 rounded-2xl border border-indigo-200/90 shadow-xs">
               <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shadow-xs shrink-0">
                 02
@@ -781,279 +957,451 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
                   2. Identitas Korban & Asesmen Kerentanan
                 </h2>
                 <p className="text-xs font-medium text-slate-700">
-                  Data identitas korban dilindungi kerahasiaannya sesuai UU Perlindungan Saksi dan Korban
+                  Isi jumlah korban terlebih dahulu, lalu lengkapi data masing-masing korban
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Nama Lengkap Korban *
+          {/* Langkah Awal: Jumlah Korban */}
+          <div className="p-4 bg-white/95 backdrop-blur-xs rounded-2xl border-2 border-indigo-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="space-y-0.5">
+              <label className="font-extrabold text-indigo-950 block">
+                Jumlah Korban dalam Kasus Ini *
               </label>
-              <input
-                type="text"
-                value={formData.namaKorban}
-                onChange={(e) => setFormData({ ...formData, namaKorban: e.target.value })}
-                placeholder="Sesuai KTP / Akta Kelahiran"
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
-                required
-              />
+              <p className="text-[11px] text-slate-600">
+                Isi jumlah korban (1 atau lebih) untuk memunculkan kolom pengisian data tiap korban.
+              </p>
             </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Nama Samaran / Kode Privasi
-              </label>
-              <input
-                type="text"
-                value={formData.namaSamaran}
-                onChange={(e) => setFormData({ ...formData, namaSamaran: e.target.value })}
-                placeholder="Contoh: Ny. MGD (32 th) / An. TN (13 th)"
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                NIK Korban (16 Digit)
-              </label>
-              <input
-                type="text"
-                value={formData.nikKorban}
-                onChange={(e) => setFormData({ ...formData, nikKorban: e.target.value })}
-                placeholder="5316xxxxxxxxxxxx"
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-mono font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
-              />
-            </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Tempat Lahir Korban
-              </label>
-              <input
-                type="text"
-                value={formData.tempatLahirKorban || ''}
-                onChange={(e) => setFormData({ ...formData, tempatLahirKorban: e.target.value })}
-                placeholder="Contoh: Mbay / Boawae / Ende"
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
-              />
-            </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Tanggal Lahir Korban
-              </label>
-              <input
-                type="date"
-                value={formData.tanggalLahirKorban || ''}
-                onChange={(e) => {
-                  const dob = e.target.value;
-                  const computedAge = calculateAgeFromBirthDate(dob);
-                  if (computedAge !== null) {
-                    let cat = formData.kategoriKorban;
-                    if (computedAge < 18) {
-                      cat = formData.jenisKelaminKorban === 'Perempuan' ? 'Anak Perempuan' : 'Anak Laki-Laki';
-                    } else {
-                      cat = 'Perempuan Dewasa';
-                    }
-                    setFormData((prev) => ({
-                      ...prev,
-                      tanggalLahirKorban: dob,
-                      usiaKorban: computedAge,
-                      kategoriKorban: prev.disabilitas ? 'Disabilitas / Rentan' : cat
-                    }));
-                  } else {
-                    setFormData((prev) => ({ ...prev, tanggalLahirKorban: dob }));
-                  }
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const curr = parseInt(jumlahKorbanInput || '0', 10);
+                  if (curr > 1) handleJumlahKorbanChange(String(curr - 1));
                 }}
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
-              />
-            </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Jenis Kelamin Korban
-              </label>
-              <select
-                value={formData.jenisKelaminKorban}
-                onChange={(e) => setFormData({ ...formData, jenisKelaminKorban: e.target.value as any })}
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                disabled={!jumlahKorbanInput || parseInt(jumlahKorbanInput, 10) <= 1}
+                className="w-8 h-9 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-40 font-bold text-indigo-900"
               >
-                <option value="Perempuan">Perempuan</option>
-                <option value="Laki-laki">Laki-laki (Anak)</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Usia Korban (Tahun)
-              </label>
+                -
+              </button>
               <input
                 type="number"
-                min={0}
-                max={120}
-                value={formData.usiaKorban}
-                onChange={(e) => handleUsiaChange(parseInt(e.target.value) || 0)}
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-mono font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                min={1}
+                max={50}
+                value={jumlahKorbanInput}
+                onChange={(e) => handleJumlahKorbanChange(e.target.value)}
+                placeholder="Isi jml"
+                className="w-24 px-3 py-2 bg-white border-2 border-indigo-400 rounded-lg font-mono font-bold text-center text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600"
                 required
               />
-            </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Kategori Korban
-              </label>
-              <select
-                value={formData.kategoriKorban}
-                onChange={(e) => setFormData({ ...formData, kategoriKorban: e.target.value as any })}
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
-              >
-                <option value="Perempuan Dewasa">Perempuan Dewasa</option>
-                <option value="Anak Perempuan">Anak Perempuan (&lt; 18 th)</option>
-                <option value="Anak Laki-Laki">Anak Laki-Laki (&lt; 18 th)</option>
-                <option value="Disabilitas / Rentan">Disabilitas / Rentan</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Kecamatan Domisili Korban
-              </label>
-              <select
-                value={formData.kecamatanKorban}
-                onChange={(e) => {
-                  const newKec = e.target.value as KecamatanNagekeo;
-                  const kecObj = DAFTAR_KECAMATAN.find((k) => k.nama === newKec);
-                  const firstDesa = kecObj?.desa[0] || '';
-                  setFormData({
-                    ...formData,
-                    kecamatanKorban: newKec,
-                    desaKelurahanKorban: firstDesa
-                  });
+              <button
+                type="button"
+                onClick={() => {
+                  const curr = parseInt(jumlahKorbanInput || '0', 10);
+                  handleJumlahKorbanChange(String(curr + 1));
                 }}
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                className="w-8 h-9 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 font-bold text-indigo-900"
               >
-                {DAFTAR_KECAMATAN.map((k) => (
-                  <option key={k.nama} value={k.nama}>
-                    Kec. {k.nama}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Desa / Kelurahan Domisili (2026)
-              </label>
-              <select
-                value={formData.desaKelurahanKorban || ''}
-                onChange={(e) => setFormData({ ...formData, desaKelurahanKorban: e.target.value })}
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
-              >
-                {(DAFTAR_KECAMATAN.find((k) => k.nama === formData.kecamatanKorban)?.desa || []).map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="sm:col-span-2">
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                RT / RW / Dusun / Nama Jalan
-              </label>
-              <input
-                type="text"
-                value={formData.rtRwKorban || ''}
-                onChange={(e) => setFormData({ ...formData, rtRwKorban: e.target.value })}
-                placeholder="Contoh: RT 04 / RW 02, Dusun Wolokoli"
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
-              />
-            </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Pendidikan Terakhir
-              </label>
-              <select
-                value={isCustomPendidikan ? 'Lainnya' : formData.pendidikanKorban || 'SMA'}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val === 'Lainnya') {
-                    setIsCustomPendidikan(true);
-                    setFormData({ ...formData, pendidikanKorban: 'Lainnya' });
-                  } else {
-                    setIsCustomPendidikan(false);
-                    setCustomPendidikan('');
-                    setFormData({ ...formData, pendidikanKorban: val });
-                  }
-                }}
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
-              >
-                <option value="Tidak Sekolah">Tidak Sekolah</option>
-                <option value="TK">TK</option>
-                <option value="SD">SD</option>
-                <option value="SMP">SMP</option>
-                <option value="SMA">SMA</option>
-                <option value="D3">D3</option>
-                <option value="SI">SI (Sarjana)</option>
-                <option value="Lainnya">Lainnya</option>
-              </select>
-              {isCustomPendidikan && (
-                <input
-                  type="text"
-                  value={customPendidikan}
-                  onChange={(e) => setCustomPendidikan(e.target.value)}
-                  placeholder="Tuliskan pendidikan terakhir secara manual..."
-                  className="mt-2 w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-indigo-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
-                  required
-                />
-              )}
-            </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Pekerjaan Korban
-              </label>
-              <input
-                type="text"
-                value={formData.pekerjaanKorban}
-                onChange={(e) => setFormData({ ...formData, pekerjaanKorban: e.target.value })}
-                placeholder="Pelajar / IRT / Petani / Honorer / Swasta"
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
-              />
-            </div>
-
-            <div className="flex items-center gap-3 pt-4">
-              <label className="inline-flex items-center gap-2 cursor-pointer font-bold text-slate-900 bg-white/92 backdrop-blur-xs px-3 py-1.5 rounded-lg border border-white/80 shadow-2xs">
-                <input
-                  type="checkbox"
-                  checked={formData.disabilitas}
-                  onChange={(e) =>
-                    setFormData({
-                      ...formData,
-                      disabilitas: e.target.checked,
-                      kategoriKorban: e.target.checked ? 'Disabilitas / Rentan' : formData.kategoriKorban
-                    })
-                  }
-                  className="rounded border-slate-400 text-indigo-900 focus:ring-indigo-600 w-4 h-4"
-                />
-                <span>Penyandang Disabilitas</span>
-              </label>
-              {formData.disabilitas && (
-                <input
-                  type="text"
-                  value={formData.jenisDisabilitas}
-                  onChange={(e) => setFormData({ ...formData, jenisDisabilitas: e.target.value })}
-                  placeholder="Jenis disabilitas (Fisik / Rungu / Netra / Intelektual)"
-                  className="px-2.5 py-1.5 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg text-xs font-medium text-slate-900 flex-1 shadow-xs"
-                />
-              )}
+                +
+              </button>
+              <span className="font-semibold text-slate-700 ml-1">Orang</span>
             </div>
           </div>
+
+          {korbanList.length === 0 ? (
+            <div className="p-5 bg-white/90 backdrop-blur-xs rounded-2xl border border-dashed border-indigo-300 text-center text-xs text-indigo-950 font-medium">
+              Silakan isi <strong>Jumlah Korban</strong> di atas terlebih dahulu (misalnya: <strong>1</strong>, <strong>2</strong>, atau lebih) untuk menampilkan formulir pengisian data korban.
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {korbanList.map((korban, kIdx) => (
+                <div
+                  key={kIdx}
+                  className="p-4 sm:p-5 bg-white/75 backdrop-blur-xs rounded-2xl border border-indigo-200/90 space-y-4 shadow-2xs"
+                >
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-indigo-200/80">
+                    <span className="inline-flex items-center gap-2 text-xs font-extrabold text-indigo-950 bg-indigo-100 px-3 py-1 rounded-lg border border-indigo-200">
+                      <span>Data Korban {korbanList.length > 1 ? `ke-${kIdx + 1} dari ${korbanList.length}` : 'Utama'}</span>
+                    </span>
+                    {korban.namaKorban && (
+                      <span className="text-[11px] font-semibold text-slate-700 truncate">
+                        {korban.namaKorban}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Nama Lengkap Korban {korbanList.length > 1 ? `#${kIdx + 1}` : ''} *
+                      </label>
+                      <input
+                        type="text"
+                        value={korban.namaKorban}
+                        onChange={(e) => {
+                          const nama = e.target.value;
+                          updateKorbanAt(kIdx, (prev) => ({
+                            ...prev,
+                            namaKorban: nama,
+                            namaSamaran: prev.autoSamaran
+                              ? buildAutoSamaran(nama, prev.usiaKorban, prev.jenisKelaminKorban)
+                              : prev.namaSamaran
+                          }));
+                        }}
+                        placeholder="Sesuai KTP / Akta Kelahiran"
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Nama Samaran / Kode Privasi
+                      </label>
+                      <input
+                        type="text"
+                        value={korban.namaSamaran}
+                        onChange={(e) =>
+                          updateKorbanAt(kIdx, (prev) => ({
+                            ...prev,
+                            namaSamaran: e.target.value,
+                            autoSamaran: false
+                          }))
+                        }
+                        placeholder="Contoh: Ny. MGD (32 th) / An. TN (13 th)"
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        NIK Korban (16 Digit)
+                      </label>
+                      <input
+                        type="text"
+                        value={korban.nikKorban || ''}
+                        onChange={(e) =>
+                          updateKorbanAt(kIdx, (prev) => ({ ...prev, nikKorban: e.target.value }))
+                        }
+                        placeholder="5316xxxxxxxxxxxx"
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-mono font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Tempat Lahir Korban
+                      </label>
+                      <input
+                        type="text"
+                        value={korban.tempatLahirKorban || ''}
+                        onChange={(e) =>
+                          updateKorbanAt(kIdx, (prev) => ({ ...prev, tempatLahirKorban: e.target.value }))
+                        }
+                        placeholder="Contoh: Mbay / Boawae / Ende"
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Tanggal Lahir Korban
+                      </label>
+                      <input
+                        type="date"
+                        value={korban.tanggalLahirKorban || ''}
+                        onChange={(e) => {
+                          const dob = e.target.value;
+                          const computedAge = calculateAgeFromBirthDate(dob);
+                          updateKorbanAt(kIdx, (prev) => {
+                            if (computedAge === null) {
+                              return { ...prev, tanggalLahirKorban: dob };
+                            }
+                            const cat: KategoriKorban =
+                              computedAge < 18
+                                ? prev.jenisKelaminKorban === 'Perempuan'
+                                  ? 'Anak Perempuan'
+                                  : 'Anak Laki-Laki'
+                                : 'Perempuan Dewasa';
+                            return {
+                              ...prev,
+                              tanggalLahirKorban: dob,
+                              usiaKorban: computedAge,
+                              kategoriKorban: prev.disabilitas ? 'Disabilitas / Rentan' : cat,
+                              namaSamaran: prev.autoSamaran
+                                ? buildAutoSamaran(prev.namaKorban, computedAge, prev.jenisKelaminKorban)
+                                : prev.namaSamaran
+                            };
+                          });
+                        }}
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Jenis Kelamin Korban
+                      </label>
+                      <select
+                        value={korban.jenisKelaminKorban}
+                        onChange={(e) => {
+                          const jk = e.target.value as 'Perempuan' | 'Laki-laki';
+                          updateKorbanAt(kIdx, (prev) => {
+                            const cat: KategoriKorban =
+                              prev.usiaKorban < 18
+                                ? jk === 'Perempuan'
+                                  ? 'Anak Perempuan'
+                                  : 'Anak Laki-Laki'
+                                : 'Perempuan Dewasa';
+                            return {
+                              ...prev,
+                              jenisKelaminKorban: jk,
+                              kategoriKorban: prev.disabilitas ? 'Disabilitas / Rentan' : cat,
+                              namaSamaran: prev.autoSamaran
+                                ? buildAutoSamaran(prev.namaKorban, prev.usiaKorban, jk)
+                                : prev.namaSamaran
+                            };
+                          });
+                        }}
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                      >
+                        <option value="Perempuan">Perempuan</option>
+                        <option value="Laki-laki">Laki-laki (Anak)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Usia Korban (Tahun)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={120}
+                        value={korban.usiaKorban}
+                        onChange={(e) => {
+                          const age = parseInt(e.target.value, 10) || 0;
+                          updateKorbanAt(kIdx, (prev) => {
+                            const cat: KategoriKorban =
+                              age < 18
+                                ? prev.jenisKelaminKorban === 'Perempuan'
+                                  ? 'Anak Perempuan'
+                                  : 'Anak Laki-Laki'
+                                : 'Perempuan Dewasa';
+                            return {
+                              ...prev,
+                              usiaKorban: age,
+                              kategoriKorban: prev.disabilitas ? 'Disabilitas / Rentan' : cat,
+                              namaSamaran: prev.autoSamaran
+                                ? buildAutoSamaran(prev.namaKorban, age, prev.jenisKelaminKorban)
+                                : prev.namaSamaran
+                            };
+                          });
+                        }}
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-mono font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Kategori Korban
+                      </label>
+                      <select
+                        value={korban.kategoriKorban}
+                        onChange={(e) =>
+                          updateKorbanAt(kIdx, (prev) => ({
+                            ...prev,
+                            kategoriKorban: e.target.value as KategoriKorban
+                          }))
+                        }
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                      >
+                        <option value="Perempuan Dewasa">Perempuan Dewasa</option>
+                        <option value="Anak Perempuan">Anak Perempuan (&lt; 18 th)</option>
+                        <option value="Anak Laki-Laki">Anak Laki-Laki (&lt; 18 th)</option>
+                        <option value="Disabilitas / Rentan">Disabilitas / Rentan</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Kecamatan Domisili Korban
+                      </label>
+                      <select
+                        value={korban.kecamatanKorban}
+                        onChange={(e) => {
+                          const newKec = e.target.value as KecamatanNagekeo;
+                          const kecObj = DAFTAR_KECAMATAN.find((k) => k.nama === newKec);
+                          const firstDesa = kecObj?.desa[0] || '';
+                          updateKorbanAt(kIdx, (prev) => ({
+                            ...prev,
+                            kecamatanKorban: newKec,
+                            desaKelurahanKorban: firstDesa
+                          }));
+                        }}
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                      >
+                        {DAFTAR_KECAMATAN.map((k) => (
+                          <option key={k.nama} value={k.nama}>
+                            Kec. {k.nama}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Desa / Kelurahan Domisili (2026)
+                      </label>
+                      <select
+                        value={korban.desaKelurahanKorban || ''}
+                        onChange={(e) =>
+                          updateKorbanAt(kIdx, (prev) => ({
+                            ...prev,
+                            desaKelurahanKorban: e.target.value
+                          }))
+                        }
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                      >
+                        {(DAFTAR_KECAMATAN.find((k) => k.nama === korban.kecamatanKorban)?.desa || []).map(
+                          (d) => (
+                            <option key={d} value={d}>
+                              {d}
+                            </option>
+                          )
+                        )}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        RT / RW / Dusun / Nama Jalan
+                      </label>
+                      <input
+                        type="text"
+                        value={korban.rtRwKorban || ''}
+                        onChange={(e) =>
+                          updateKorbanAt(kIdx, (prev) => ({ ...prev, rtRwKorban: e.target.value }))
+                        }
+                        placeholder="Contoh: RT 04 / RW 02, Dusun Wolokoli"
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Pendidikan Terakhir
+                      </label>
+                      <select
+                        value={korban.isCustomPendidikan ? 'Lainnya' : korban.pendidikanKorban || 'SMA'}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === 'Lainnya') {
+                            updateKorbanAt(kIdx, (prev) => ({
+                              ...prev,
+                              isCustomPendidikan: true,
+                              pendidikanKorban: 'Lainnya'
+                            }));
+                          } else {
+                            updateKorbanAt(kIdx, (prev) => ({
+                              ...prev,
+                              isCustomPendidikan: false,
+                              customPendidikan: '',
+                              pendidikanKorban: val
+                            }));
+                          }
+                        }}
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                      >
+                        <option value="Tidak Sekolah">Tidak Sekolah</option>
+                        <option value="TK">TK</option>
+                        <option value="SD">SD</option>
+                        <option value="SMP">SMP</option>
+                        <option value="SMA">SMA</option>
+                        <option value="D3">D3</option>
+                        <option value="SI">SI (Sarjana)</option>
+                        <option value="Lainnya">Lainnya</option>
+                      </select>
+                      {korban.isCustomPendidikan && (
+                        <input
+                          type="text"
+                          value={korban.customPendidikan}
+                          onChange={(e) =>
+                            updateKorbanAt(kIdx, (prev) => ({
+                              ...prev,
+                              customPendidikan: e.target.value
+                            }))
+                          }
+                          placeholder="Tuliskan pendidikan terakhir secara manual..."
+                          className="mt-2 w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-indigo-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                          required
+                        />
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Pekerjaan Korban
+                      </label>
+                      <input
+                        type="text"
+                        value={korban.pekerjaanKorban}
+                        onChange={(e) =>
+                          updateKorbanAt(kIdx, (prev) => ({
+                            ...prev,
+                            pekerjaanKorban: e.target.value
+                          }))
+                        }
+                        placeholder="Pelajar / IRT / Petani / Honorer / Swasta"
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-3 pt-4">
+                      <label className="inline-flex items-center gap-2 cursor-pointer font-bold text-slate-900 bg-white/92 backdrop-blur-xs px-3 py-1.5 rounded-lg border border-white/80 shadow-2xs">
+                        <input
+                          type="checkbox"
+                          checked={korban.disabilitas}
+                          onChange={(e) =>
+                            updateKorbanAt(kIdx, (prev) => ({
+                              ...prev,
+                              disabilitas: e.target.checked,
+                              kategoriKorban: e.target.checked
+                                ? 'Disabilitas / Rentan'
+                                : prev.usiaKorban < 18
+                                ? prev.jenisKelaminKorban === 'Perempuan'
+                                  ? 'Anak Perempuan'
+                                  : 'Anak Laki-Laki'
+                                : 'Perempuan Dewasa'
+                            }))
+                          }
+                          className="rounded border-slate-400 text-indigo-900 focus:ring-indigo-600 w-4 h-4"
+                        />
+                        <span>Penyandang Disabilitas</span>
+                      </label>
+                      {korban.disabilitas && (
+                        <input
+                          type="text"
+                          value={korban.jenisDisabilitas || ''}
+                          onChange={(e) =>
+                            updateKorbanAt(kIdx, (prev) => ({
+                              ...prev,
+                              jenisDisabilitas: e.target.value
+                            }))
+                          }
+                          placeholder="Jenis disabilitas (Fisik / Rungu / Netra / Intelektual)"
+                          className="px-2.5 py-1.5 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg text-xs font-medium text-slate-900 flex-1 shadow-xs"
+                        />
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
           </div>
         </div>
 
@@ -1080,109 +1428,231 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
                   3. Data Terlapor (Pelaku) & Tempat Kejadian Perkara (TKP)
                 </h2>
                 <p className="text-xs font-medium text-slate-700">
-                  Identitas terduga pelaku dan lokasi tempat kejadian perkara di 7 kecamatan Kabupaten Nagekeo
+                  Isi jumlah pelaku terlebih dahulu, lalu lengkapi data masing-masing terlapor &amp; lokasi TKP
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Nama Terlapor / Terduga Pelaku *
+          {/* Langkah Awal: Jumlah Pelaku */}
+          <div className="p-4 bg-white/95 backdrop-blur-xs rounded-2xl border-2 border-amber-300 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div className="space-y-0.5">
+              <label className="font-extrabold text-amber-950 block">
+                Jumlah Pelaku / Terlapor dalam Kasus Ini *
               </label>
-              <input
-                type="text"
-                value={formData.namaPelaku}
-                onChange={(e) => setFormData({ ...formData, namaPelaku: e.target.value })}
-                placeholder="Nama lengkap atau panggilan"
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
-                required
-              />
+              <p className="text-[11px] text-slate-600">
+                Isi jumlah pelaku (1 atau lebih) untuk memunculkan kolom pengisian data tiap terlapor.
+              </p>
             </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Hubungan Pelaku dengan Korban
-              </label>
-              <select
-                value={isCustomHubunganPelaku ? 'Lainnya' : formData.hubunganPelaku}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val === 'Lainnya') {
-                    setIsCustomHubunganPelaku(true);
-                    setFormData({ ...formData, hubunganPelaku: 'Lainnya' });
-                  } else {
-                    setIsCustomHubunganPelaku(false);
-                    setCustomHubunganPelaku('');
-                    setFormData({ ...formData, hubunganPelaku: val as HubunganPelaku });
-                  }
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const curr = parseInt(jumlahPelakuInput || '0', 10);
+                  if (curr > 1) handleJumlahPelakuChange(String(curr - 1));
                 }}
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+                disabled={!jumlahPelakuInput || parseInt(jumlahPelakuInput, 10) <= 1}
+                className="w-8 h-9 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 disabled:opacity-40 font-bold text-amber-950"
               >
-                {HUBUNGAN_PELAKU_PRESET_OPTIONS.map((h) => (
-                  <option key={h} value={h}>
-                    {h}
-                  </option>
-                ))}
-              </select>
-              {isCustomHubunganPelaku && (
-                <input
-                  type="text"
-                  value={customHubunganPelaku}
-                  onChange={(e) => setCustomHubunganPelaku(e.target.value)}
-                  placeholder="Tuliskan hubungan pelaku dengan korban..."
-                  className="mt-2 w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-amber-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
-                  required
-                />
-              )}
-            </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Usia Pelaku (Tahun)
-              </label>
+                -
+              </button>
               <input
                 type="number"
-                min={0}
-                value={formData.usiaPelaku}
-                onChange={(e) => setFormData({ ...formData, usiaPelaku: parseInt(e.target.value) || 0 })}
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-mono font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+                min={1}
+                max={50}
+                value={jumlahPelakuInput}
+                onChange={(e) => handleJumlahPelakuChange(e.target.value)}
+                placeholder="Isi jml"
+                className="w-24 px-3 py-2 bg-white border-2 border-amber-400 rounded-lg font-mono font-bold text-center text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                required
               />
-            </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Tempat Lahir Pelaku
-              </label>
-              <input
-                type="text"
-                value={formData.tempatLahirPelaku || ''}
-                onChange={(e) => setFormData({ ...formData, tempatLahirPelaku: e.target.value })}
-                placeholder="Contoh: Boawae / Nangaroro"
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
-              />
-            </div>
-
-            <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Tanggal Lahir Pelaku
-              </label>
-              <input
-                type="date"
-                value={formData.tanggalLahirPelaku || ''}
-                onChange={(e) => {
-                  const dob = e.target.value;
-                  const computedAge = calculateAgeFromBirthDate(dob);
-                  setFormData((prev) => ({
-                    ...prev,
-                    tanggalLahirPelaku: dob,
-                    usiaPelaku: computedAge !== null ? computedAge : prev.usiaPelaku
-                  }));
+              <button
+                type="button"
+                onClick={() => {
+                  const curr = parseInt(jumlahPelakuInput || '0', 10);
+                  handleJumlahPelakuChange(String(curr + 1));
                 }}
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
-              />
+                className="w-8 h-9 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 font-bold text-amber-950"
+              >
+                +
+              </button>
+              <span className="font-semibold text-slate-700 ml-1">Orang</span>
             </div>
+          </div>
+
+          {pelakuList.length === 0 ? (
+            <div className="p-5 bg-white/90 backdrop-blur-xs rounded-2xl border border-dashed border-amber-400 text-center text-xs text-amber-950 font-medium">
+              Silakan isi <strong>Jumlah Pelaku</strong> di atas terlebih dahulu (misalnya: <strong>1</strong>, <strong>2</strong>, atau lebih) untuk menampilkan formulir pengisian data pelaku.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {pelakuList.map((pelaku, pIdx) => (
+                <div
+                  key={pIdx}
+                  className="p-4 sm:p-5 bg-white/75 backdrop-blur-xs rounded-2xl border border-amber-200/90 space-y-4 shadow-2xs"
+                >
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-amber-200/80">
+                    <span className="inline-flex items-center gap-2 text-xs font-extrabold text-amber-950 bg-amber-100 px-3 py-1 rounded-lg border border-amber-200">
+                      <span>Data Terlapor / Pelaku {pelakuList.length > 1 ? `ke-${pIdx + 1} dari ${pelakuList.length}` : 'Utama'}</span>
+                    </span>
+                    {pelaku.namaPelaku && (
+                      <span className="text-[11px] font-semibold text-slate-700 truncate">
+                        {pelaku.namaPelaku}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Nama Terlapor / Terduga Pelaku {pelakuList.length > 1 ? `#${pIdx + 1}` : ''} *
+                      </label>
+                      <input
+                        type="text"
+                        value={pelaku.namaPelaku}
+                        onChange={(e) =>
+                          updatePelakuAt(pIdx, (prev) => ({ ...prev, namaPelaku: e.target.value }))
+                        }
+                        placeholder="Nama lengkap atau panggilan"
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Hubungan Pelaku dengan Korban
+                      </label>
+                      <select
+                        value={pelaku.isCustomHubunganPelaku ? 'Lainnya' : pelaku.hubunganPelaku}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          if (val === 'Lainnya') {
+                            updatePelakuAt(pIdx, (prev) => ({
+                              ...prev,
+                              isCustomHubunganPelaku: true,
+                              hubunganPelaku: 'Lainnya'
+                            }));
+                          } else {
+                            updatePelakuAt(pIdx, (prev) => ({
+                              ...prev,
+                              isCustomHubunganPelaku: false,
+                              customHubunganPelaku: '',
+                              hubunganPelaku: val as HubunganPelaku
+                            }));
+                          }
+                        }}
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+                      >
+                        {HUBUNGAN_PELAKU_PRESET_OPTIONS.map((h) => (
+                          <option key={h} value={h}>
+                            {h}
+                          </option>
+                        ))}
+                      </select>
+                      {pelaku.isCustomHubunganPelaku && (
+                        <input
+                          type="text"
+                          value={pelaku.customHubunganPelaku}
+                          onChange={(e) =>
+                            updatePelakuAt(pIdx, (prev) => ({
+                              ...prev,
+                              customHubunganPelaku: e.target.value
+                            }))
+                          }
+                          placeholder="Tuliskan hubungan pelaku dengan korban..."
+                          className="mt-2 w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-amber-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+                          required
+                        />
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Usia Pelaku (Tahun)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={pelaku.usiaPelaku ?? ''}
+                        onChange={(e) =>
+                          updatePelakuAt(pIdx, (prev) => ({
+                            ...prev,
+                            usiaPelaku: parseInt(e.target.value, 10) || 0
+                          }))
+                        }
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-mono font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Tempat Lahir Pelaku
+                      </label>
+                      <input
+                        type="text"
+                        value={pelaku.tempatLahirPelaku || ''}
+                        onChange={(e) =>
+                          updatePelakuAt(pIdx, (prev) => ({
+                            ...prev,
+                            tempatLahirPelaku: e.target.value
+                          }))
+                        }
+                        placeholder="Contoh: Boawae / Nangaroro"
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Tanggal Lahir Pelaku
+                      </label>
+                      <input
+                        type="date"
+                        value={pelaku.tanggalLahirPelaku || ''}
+                        onChange={(e) => {
+                          const dob = e.target.value;
+                          const computedAge = calculateAgeFromBirthDate(dob);
+                          updatePelakuAt(pIdx, (prev) => ({
+                            ...prev,
+                            tanggalLahirPelaku: dob,
+                            usiaPelaku: computedAge !== null ? computedAge : prev.usiaPelaku
+                          }));
+                        }}
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                        Jenis Kelamin Pelaku
+                      </label>
+                      <select
+                        value={pelaku.jenisKelaminPelaku}
+                        onChange={(e) =>
+                          updatePelakuAt(pIdx, (prev) => ({
+                            ...prev,
+                            jenisKelaminPelaku: e.target.value as 'Laki-laki' | 'Perempuan'
+                          }))
+                        }
+                        className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+                      >
+                        <option value="Laki-laki">Laki-laki</option>
+                        <option value="Perempuan">Perempuan</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Data Waktu & Lokasi Tempat Kejadian Perkara (TKP) */}
+          <div className="p-4 sm:p-5 bg-white/75 backdrop-blur-xs rounded-2xl border border-amber-200/90 space-y-3 shadow-2xs">
+            <div className="text-xs font-extrabold text-amber-950 uppercase tracking-wide">
+              Waktu &amp; Lokasi Tempat Kejadian Perkara (TKP)
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
 
             <div>
               <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
@@ -1275,6 +1745,7 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
                 />
               )}
             </div>
+          </div>
           </div>
           </div>
         </div>

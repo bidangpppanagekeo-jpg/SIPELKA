@@ -1,4 +1,4 @@
-import { KasusKekerasan, PegawaiSIPELKA } from '../types';
+import { KasusKekerasan, PegawaiSIPELKA, DataKorbanItem, DataPelakuItem } from '../types';
 import { sanitizeObjectData } from './securityService';
 import {
   readSheetConfigFromFirestore,
@@ -61,14 +61,83 @@ function getEnvSheetConfigFallback(): GoogleSheetConfig {
   };
 }
 
-function normalizeClientCaseRecord(raw: Record<string, unknown>, idx: number): KasusKekerasan {
-  const usia = Number(raw.usiaKorban || 0) || 0;
-  const jk = raw.jenisKelaminKorban === 'Laki-laki' ? 'Laki-laki' : 'Perempuan';
-  const namaKorban = String(raw.namaKorban || '').trim();
+function normalizeClientKorbanItem(
+  rawItem: Record<string, unknown>,
+  fallbackKecamatan: KasusKekerasan['kecamatanKorban']
+): DataKorbanItem {
+  const usia = Number(rawItem.usiaKorban || 0) || 0;
+  const jk = rawItem.jenisKelaminKorban === 'Laki-laki' ? 'Laki-laki' : 'Perempuan';
+  const namaKorban = String(rawItem.namaKorban || '').trim();
   const parts = namaKorban.split(/\s+/).filter(Boolean);
   const initials = parts.map((p) => p[0]?.toUpperCase() || '').join('') || 'K';
   const prefix = usia > 0 && usia < 18 ? 'An.' : jk === 'Laki-laki' ? 'Tn.' : 'Ny.';
   const fallbackSamaran = `${prefix} ${initials}${usia > 0 ? ` (${usia} th)` : ''}`;
+  const kecamatanKorban = (String(rawItem.kecamatanKorban || fallbackKecamatan || 'Aesesa').trim() ||
+    'Aesesa') as KasusKekerasan['kecamatanKorban'];
+  const desaKelurahanKorban = rawItem.desaKelurahanKorban ? String(rawItem.desaKelurahanKorban).trim() : '';
+  const rtRwKorban = rawItem.rtRwKorban ? String(rawItem.rtRwKorban).trim() : '';
+  const fallbackAlamat = `${rtRwKorban ? `RT/RW ${rtRwKorban}, ` : ''}${desaKelurahanKorban ? `${desaKelurahanKorban}, ` : ''}Kec. ${kecamatanKorban}`;
+
+  return {
+    namaKorban,
+    namaSamaran: String(rawItem.namaSamaran || fallbackSamaran).trim(),
+    nikKorban: rawItem.nikKorban ? String(rawItem.nikKorban) : '',
+    tempatLahirKorban: rawItem.tempatLahirKorban ? String(rawItem.tempatLahirKorban).trim() : '',
+    tanggalLahirKorban: rawItem.tanggalLahirKorban ? String(rawItem.tanggalLahirKorban).slice(0, 10) : '',
+    jenisKelaminKorban: jk,
+    usiaKorban: usia,
+    kategoriKorban: (String(
+      rawItem.kategoriKorban ||
+        (usia > 0 && usia < 18 ? (jk === 'Laki-laki' ? 'Anak Laki-Laki' : 'Anak Perempuan') : 'Perempuan Dewasa')
+    ).trim()) as KasusKekerasan['kategoriKorban'],
+    pendidikanKorban: String(rawItem.pendidikanKorban || '-').trim(),
+    pekerjaanKorban: String(rawItem.pekerjaanKorban || '-').trim(),
+    alamatKorban: String(rawItem.alamatKorban || fallbackAlamat || '-').trim(),
+    kecamatanKorban,
+    desaKelurahanKorban,
+    rtRwKorban,
+    disabilitas: Boolean(rawItem.disabilitas),
+    jenisDisabilitas: rawItem.jenisDisabilitas ? String(rawItem.jenisDisabilitas) : ''
+  };
+}
+
+function normalizeClientPelakuItem(rawItem: Record<string, unknown>): DataPelakuItem {
+  return {
+    namaPelaku: String(rawItem.namaPelaku || '-').trim(),
+    tempatLahirPelaku: rawItem.tempatLahirPelaku ? String(rawItem.tempatLahirPelaku).trim() : '',
+    tanggalLahirPelaku: rawItem.tanggalLahirPelaku ? String(rawItem.tanggalLahirPelaku).slice(0, 10) : '',
+    usiaPelaku: rawItem.usiaPelaku ? Number(rawItem.usiaPelaku) : undefined,
+    jenisKelaminPelaku: rawItem.jenisKelaminPelaku === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
+    hubunganPelaku: (String(rawItem.hubunganPelaku || 'Lainnya').trim() || 'Lainnya') as KasusKekerasan['hubunganPelaku'],
+    pekerjaanPelaku: rawItem.pekerjaanPelaku ? String(rawItem.pekerjaanPelaku) : '',
+    domisiliPelaku: rawItem.domisiliPelaku ? String(rawItem.domisiliPelaku) : ''
+  };
+}
+
+function normalizeClientCaseRecord(raw: Record<string, unknown>, idx: number): KasusKekerasan {
+  const kecamatanTKP = (String(raw.kecamatanTKP || 'Aesesa').trim() || 'Aesesa') as KasusKekerasan['kecamatanTKP'];
+  const primaryKorban = normalizeClientKorbanItem(raw, kecamatanTKP);
+  const daftarKorban =
+    Array.isArray(raw.daftarKorban) && raw.daftarKorban.length > 0
+      ? raw.daftarKorban
+          .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+          .map((item) => normalizeClientKorbanItem(item, kecamatanTKP))
+      : [primaryKorban];
+  const finalKorbanList = daftarKorban.length > 0 ? daftarKorban : [primaryKorban];
+  const firstKorban = finalKorbanList[0];
+  const jumlahKorban = Math.max(Number(raw.jumlahKorban || 0) || 0, finalKorbanList.length, 1);
+
+  const primaryPelaku = normalizeClientPelakuItem(raw);
+  const daftarPelaku =
+    Array.isArray(raw.daftarPelaku) && raw.daftarPelaku.length > 0
+      ? raw.daftarPelaku
+          .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+          .map((item) => normalizeClientPelakuItem(item))
+      : [primaryPelaku];
+  const finalPelakuList = daftarPelaku.length > 0 ? daftarPelaku : [primaryPelaku];
+  const firstPelaku = finalPelakuList[0];
+  const jumlahPelaku = Math.max(Number(raw.jumlahPelaku || 0) || 0, finalPelakuList.length, 1);
+
   const nomorRegistrasi = String(raw.nomorRegistrasi || `REG/PPA-NGK/SHEET/${idx + 1}`).trim();
 
   const toList = (val: unknown, fallback: string[] = []): string[] =>
@@ -83,36 +152,40 @@ function normalizeClientCaseRecord(raw: Record<string, unknown>, idx: number): K
     nomorRegistrasi,
     tanggalLapor: String(raw.tanggalLapor || new Date().toISOString().slice(0, 10)).slice(0, 10),
     tanggalKejadian: String(raw.tanggalKejadian || raw.tanggalLapor || new Date().toISOString().slice(0, 10)).slice(0, 10),
-    kecamatanTKP: (String(raw.kecamatanTKP || 'Aesesa').trim() || 'Aesesa') as KasusKekerasan['kecamatanTKP'],
+    kecamatanTKP,
     desaKelurahanTKP: String(raw.desaKelurahanTKP || '-').trim(),
     tempatKejadian: (String(raw.tempatKejadian || 'Rumah Tangga (KDRT)').trim() || 'Rumah Tangga (KDRT)') as KasusKekerasan['tempatKejadian'],
     namaPelapor: String(raw.namaPelapor || '-').trim(),
     hubunganPelaporDenganKorban: String(raw.hubunganPelaporDenganKorban || '-').trim(),
     kontakPelapor: String(raw.kontakPelapor || '-').trim(),
-    namaKorban,
-    namaSamaran: String(raw.namaSamaran || fallbackSamaran).trim(),
-    nikKorban: raw.nikKorban ? String(raw.nikKorban) : '',
-    tempatLahirKorban: raw.tempatLahirKorban ? String(raw.tempatLahirKorban).trim() : '',
-    tanggalLahirKorban: raw.tanggalLahirKorban ? String(raw.tanggalLahirKorban).slice(0, 10) : '',
-    jenisKelaminKorban: jk,
-    usiaKorban: usia,
-    kategoriKorban: (String(raw.kategoriKorban || (usia > 0 && usia < 18 ? (jk === 'Laki-laki' ? 'Anak Laki-Laki' : 'Anak Perempuan') : 'Perempuan Dewasa')).trim()) as KasusKekerasan['kategoriKorban'],
-    pendidikanKorban: String(raw.pendidikanKorban || '-').trim(),
-    pekerjaanKorban: String(raw.pekerjaanKorban || '-').trim(),
-    alamatKorban: String(raw.alamatKorban || '-').trim(),
-    kecamatanKorban: (String(raw.kecamatanKorban || raw.kecamatanTKP || 'Aesesa').trim() || 'Aesesa') as KasusKekerasan['kecamatanKorban'],
-    desaKelurahanKorban: raw.desaKelurahanKorban ? String(raw.desaKelurahanKorban).trim() : '',
-    rtRwKorban: raw.rtRwKorban ? String(raw.rtRwKorban).trim() : '',
-    disabilitas: Boolean(raw.disabilitas),
-    jenisDisabilitas: raw.jenisDisabilitas ? String(raw.jenisDisabilitas) : '',
-    namaPelaku: String(raw.namaPelaku || '-').trim(),
-    tempatLahirPelaku: raw.tempatLahirPelaku ? String(raw.tempatLahirPelaku).trim() : '',
-    tanggalLahirPelaku: raw.tanggalLahirPelaku ? String(raw.tanggalLahirPelaku).slice(0, 10) : '',
-    usiaPelaku: raw.usiaPelaku ? Number(raw.usiaPelaku) : undefined,
-    jenisKelaminPelaku: raw.jenisKelaminPelaku === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
-    hubunganPelaku: (String(raw.hubunganPelaku || 'Lainnya').trim() || 'Lainnya') as KasusKekerasan['hubunganPelaku'],
-    pekerjaanPelaku: raw.pekerjaanPelaku ? String(raw.pekerjaanPelaku) : '',
-    domisiliPelaku: raw.domisiliPelaku ? String(raw.domisiliPelaku) : '',
+    jumlahKorban,
+    daftarKorban: finalKorbanList,
+    namaKorban: firstKorban.namaKorban,
+    namaSamaran: firstKorban.namaSamaran,
+    nikKorban: firstKorban.nikKorban,
+    tempatLahirKorban: firstKorban.tempatLahirKorban,
+    tanggalLahirKorban: firstKorban.tanggalLahirKorban,
+    jenisKelaminKorban: firstKorban.jenisKelaminKorban,
+    usiaKorban: firstKorban.usiaKorban,
+    kategoriKorban: firstKorban.kategoriKorban,
+    pendidikanKorban: firstKorban.pendidikanKorban,
+    pekerjaanKorban: firstKorban.pekerjaanKorban,
+    alamatKorban: firstKorban.alamatKorban,
+    kecamatanKorban: firstKorban.kecamatanKorban,
+    desaKelurahanKorban: firstKorban.desaKelurahanKorban,
+    rtRwKorban: firstKorban.rtRwKorban,
+    disabilitas: firstKorban.disabilitas,
+    jenisDisabilitas: firstKorban.jenisDisabilitas,
+    jumlahPelaku,
+    daftarPelaku: finalPelakuList,
+    namaPelaku: firstPelaku.namaPelaku,
+    tempatLahirPelaku: firstPelaku.tempatLahirPelaku,
+    tanggalLahirPelaku: firstPelaku.tanggalLahirPelaku,
+    usiaPelaku: firstPelaku.usiaPelaku,
+    jenisKelaminPelaku: firstPelaku.jenisKelaminPelaku,
+    hubunganPelaku: firstPelaku.hubunganPelaku,
+    pekerjaanPelaku: firstPelaku.pekerjaanPelaku,
+    domisiliPelaku: firstPelaku.domisiliPelaku,
     bentukKekerasan: toList(raw.bentukKekerasan, ['Kekerasan Fisik']).map((b) =>
       b === 'Penelantaran Rumah Tangga' ? 'Penelantaran' : b
     ) as KasusKekerasan['bentukKekerasan'],
@@ -523,6 +596,7 @@ export function exportCasesToCSV(cases: KasusKekerasan[], isAnonymized: boolean 
     'Kecamatan TKP',
     'Desa/Kelurahan TKP',
     'Tempat Kejadian',
+    'Jumlah Korban',
     'Nama Korban',
     'Tempat/Tanggal Lahir Korban',
     'Jenis Kelamin Korban',
@@ -532,6 +606,7 @@ export function exportCasesToCSV(cases: KasusKekerasan[], isAnonymized: boolean 
     'Alamat Domisili',
     'Kecamatan Domisili',
     'Bentuk Kekerasan',
+    'Jumlah Pelaku',
     'Nama Terlapor/Pelaku',
     'Tempat/Tanggal Lahir Pelaku',
     'Hubungan Pelaku',
@@ -546,10 +621,25 @@ export function exportCasesToCSV(cases: KasusKekerasan[], isAnonymized: boolean 
   ];
 
   const rows = cases.map((c) => {
-    const namaKorban = isAnonymized ? c.namaSamaran : c.namaKorban;
-    const namaPelaku = isAnonymized ? 'Terlapor (' + c.hubunganPelaku + ')' : c.namaPelaku;
-    const ttlKorban = [c.tempatLahirKorban, c.tanggalLahirKorban].filter(Boolean).join(', ') || '-';
-    const ttlPelaku = [c.tempatLahirPelaku, c.tanggalLahirPelaku].filter(Boolean).join(', ') || '-';
+    const victims = c.daftarKorban && c.daftarKorban.length > 0 ? c.daftarKorban : [c];
+    const perpetrators = c.daftarPelaku && c.daftarPelaku.length > 0 ? c.daftarPelaku : [c];
+    const jumlahKorban = c.jumlahKorban || victims.length;
+    const jumlahPelaku = c.jumlahPelaku || perpetrators.length;
+
+    const namaKorban = victims
+      .map((v, i) => `${victims.length > 1 ? `${i + 1}. ` : ''}${isAnonymized ? v.namaSamaran : v.namaKorban}`)
+      .join(' | ');
+    const namaPelaku = perpetrators
+      .map((p, i) => `${perpetrators.length > 1 ? `${i + 1}. ` : ''}${isAnonymized ? `Terlapor (${p.hubunganPelaku})` : p.namaPelaku}`)
+      .join(' | ');
+    const ttlKorban = victims
+      .map((v) => [v.tempatLahirKorban, v.tanggalLahirKorban].filter(Boolean).join(', ') || '-')
+      .join(' | ');
+    const ttlPelaku = perpetrators
+      .map((p) => [p.tempatLahirPelaku, p.tanggalLahirPelaku].filter(Boolean).join(', ') || '-')
+      .join(' | ');
+    const hubunganPelaku = perpetrators.map((p) => p.hubunganPelaku).join(' | ');
+
     return [
       `"${c.nomorRegistrasi || ''}"`,
       `"${c.tanggalLapor || ''}"`,
@@ -557,18 +647,22 @@ export function exportCasesToCSV(cases: KasusKekerasan[], isAnonymized: boolean 
       `"${c.kecamatanTKP || ''}"`,
       `"${c.desaKelurahanTKP || ''}"`,
       `"${c.tempatKejadian || ''}"`,
+      jumlahKorban,
       `"${namaKorban.replace(/"/g, '""')}"`,
       `"${ttlKorban.replace(/"/g, '""')}"`,
-      `"${c.jenisKelaminKorban}"`,
-      c.usiaKorban,
-      `"${c.kategoriKorban}"`,
-      c.disabilitas ? `"Ya (${c.jenisDisabilitas || 'Ada'})"` : '"Tidak"',
-      `"${(c.alamatKorban || '').replace(/"/g, '""')}"`,
-      `"${c.kecamatanKorban || ''}"`,
+      `"${victims.map((v) => v.jenisKelaminKorban).join(' | ')}"`,
+      `"${victims.map((v) => v.usiaKorban).join(' | ')}"`,
+      `"${victims.map((v) => v.kategoriKorban).join(' | ')}"`,
+      victims.some((v) => v.disabilitas)
+        ? `"Ya (${victims.filter((v) => v.disabilitas).map((v) => v.jenisDisabilitas || 'Ada').join('; ')})"`
+        : '"Tidak"',
+      `"${victims.map((v) => v.alamatKorban || '').join(' | ').replace(/"/g, '""')}"`,
+      `"${victims.map((v) => v.kecamatanKorban || '').join(' | ')}"`,
       `"${c.bentukKekerasan.join('; ')}"`,
+      jumlahPelaku,
       `"${namaPelaku.replace(/"/g, '""')}"`,
       `"${ttlPelaku.replace(/"/g, '""')}"`,
-      `"${c.hubunganPelaku}"`,
+      `"${hubunganPelaku.replace(/"/g, '""')}"`,
       `"${c.tingkatUrgensi}"`,
       `"${c.statusPenanganan}"`,
       `"${c.petugasPendamping || ''}"`,

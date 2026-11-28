@@ -90,6 +90,36 @@ export interface CatatanPenanganan {
   statusLayanan?: StatusPenanganan;
 }
 
+export interface DataKorbanItem {
+  namaKorban: string;
+  namaSamaran: string;
+  nikKorban?: string;
+  tempatLahirKorban?: string;
+  tanggalLahirKorban?: string;
+  jenisKelaminKorban: 'Perempuan' | 'Laki-laki';
+  usiaKorban: number;
+  kategoriKorban: KategoriKorban;
+  pendidikanKorban: string;
+  pekerjaanKorban: string;
+  alamatKorban: string;
+  kecamatanKorban: KecamatanNagekeo;
+  desaKelurahanKorban?: string;
+  rtRwKorban?: string;
+  disabilitas: boolean;
+  jenisDisabilitas?: string;
+}
+
+export interface DataPelakuItem {
+  namaPelaku: string;
+  tempatLahirPelaku?: string;
+  tanggalLahirPelaku?: string;
+  usiaPelaku?: number;
+  jenisKelaminPelaku: 'Laki-laki' | 'Perempuan';
+  hubunganPelaku: HubunganPelaku;
+  pekerjaanPelaku?: string;
+  domisiliPelaku?: string;
+}
+
 export interface KasusKekerasan {
   id: string;
   nomorRegistrasi: string; // Misal: REG/PPA-NGK/2026/03/014
@@ -104,7 +134,9 @@ export interface KasusKekerasan {
   hubunganPelaporDenganKorban: string;
   kontakPelapor: string;
 
-  // Korban
+  // Korban (Korban utama & daftar seluruh korban jika > 1)
+  jumlahKorban?: number;
+  daftarKorban?: DataKorbanItem[];
   namaKorban: string;
   namaSamaran: string; // misal "Ny. M" atau "An. B"
   nikKorban?: string;
@@ -122,7 +154,9 @@ export interface KasusKekerasan {
   disabilitas: boolean;
   jenisDisabilitas?: string;
 
-  // Terlapor / Terduga Pelaku
+  // Terlapor / Terduga Pelaku (Pelaku utama & daftar seluruh pelaku jika > 1)
+  jumlahPelaku?: number;
+  daftarPelaku?: DataPelakuItem[];
   namaPelaku: string;
   tempatLahirPelaku?: string;
   tanggalLahirPelaku?: string;
