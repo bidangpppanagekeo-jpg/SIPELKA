@@ -167,6 +167,163 @@ export const DAFTAR_BENTUK_KEKERASAN = [
   'Kekerasan Berbasis Siber (KBSG)'
 ] as const;
 
+export interface BentukKekerasanStyle {
+  dot: string;
+  cardChecked: string;
+  cardUnchecked: string;
+  checkboxAccent: string;
+  badge: string;
+}
+
+export const BENTUK_KEKERASAN_STYLES: Record<string, BentukKekerasanStyle> = {
+  'Kekerasan Seksual': {
+    dot: 'bg-red-600',
+    cardChecked: 'bg-red-100/95 border-red-500 text-red-950 font-bold ring-1 ring-red-400',
+    cardUnchecked: 'bg-red-50/80 border-red-200 text-red-950 font-medium hover:bg-red-100/75',
+    checkboxAccent: 'accent-red-600',
+    badge: 'bg-red-50 text-red-800 border-red-300'
+  },
+  'Kekerasan Psikis': {
+    dot: 'bg-yellow-400 ring-1 ring-yellow-500/60',
+    cardChecked: 'bg-yellow-100/95 border-yellow-500 text-yellow-950 font-bold ring-1 ring-yellow-400',
+    cardUnchecked: 'bg-yellow-50/85 border-yellow-300 text-yellow-950 font-medium hover:bg-yellow-100/80',
+    checkboxAccent: 'accent-yellow-500',
+    badge: 'bg-yellow-50 text-yellow-900 border-yellow-300'
+  },
+  'Kekerasan Fisik': {
+    dot: 'bg-blue-600',
+    cardChecked: 'bg-blue-100/95 border-blue-500 text-blue-950 font-bold ring-1 ring-blue-400',
+    cardUnchecked: 'bg-blue-50/80 border-blue-200 text-blue-950 font-medium hover:bg-blue-100/75',
+    checkboxAccent: 'accent-blue-600',
+    badge: 'bg-blue-50 text-blue-800 border-blue-300'
+  },
+  Penelantaran: {
+    dot: 'bg-orange-500',
+    cardChecked: 'bg-orange-100/95 border-orange-500 text-orange-950 font-bold ring-1 ring-orange-400',
+    cardUnchecked: 'bg-orange-50/80 border-orange-200 text-orange-950 font-medium hover:bg-orange-100/75',
+    checkboxAccent: 'accent-orange-500',
+    badge: 'bg-orange-50 text-orange-800 border-orange-300'
+  },
+  'Tindak Pidana Perdagangan Orang (TPPO)': {
+    dot: 'bg-purple-600',
+    cardChecked: 'bg-purple-100/95 border-purple-500 text-purple-950 font-bold ring-1 ring-purple-400',
+    cardUnchecked: 'bg-purple-50/80 border-purple-200 text-purple-950 font-medium hover:bg-purple-100/75',
+    checkboxAccent: 'accent-purple-600',
+    badge: 'bg-purple-50 text-purple-800 border-purple-300'
+  },
+  'Eksploitasi Anak': {
+    dot: 'bg-emerald-600',
+    cardChecked: 'bg-emerald-100/95 border-emerald-500 text-emerald-950 font-bold ring-1 ring-emerald-400',
+    cardUnchecked: 'bg-emerald-50/80 border-emerald-200 text-emerald-950 font-medium hover:bg-emerald-100/75',
+    checkboxAccent: 'accent-emerald-600',
+    badge: 'bg-emerald-50 text-emerald-800 border-emerald-300'
+  },
+  'Kekerasan Berbasis Siber (KBSG)': {
+    dot: 'bg-cyan-600',
+    cardChecked: 'bg-cyan-100/95 border-cyan-500 text-cyan-950 font-bold ring-1 ring-cyan-400',
+    cardUnchecked: 'bg-cyan-50/80 border-cyan-200 text-cyan-950 font-medium hover:bg-cyan-100/75',
+    checkboxAccent: 'accent-cyan-600',
+    badge: 'bg-cyan-50 text-cyan-800 border-cyan-300'
+  }
+};
+
+export const getBentukKekerasanStyle = (bentuk: string): BentukKekerasanStyle => {
+  return (
+    BENTUK_KEKERASAN_STYLES[bentuk] || {
+      dot: 'bg-slate-500',
+      cardChecked: 'bg-indigo-100/95 border-indigo-400 text-indigo-950 font-bold',
+      cardUnchecked: 'bg-white/95 border-slate-300 text-slate-800 font-medium hover:bg-white',
+      checkboxAccent: 'accent-indigo-600',
+      badge: 'bg-slate-100 text-slate-800 border-slate-300'
+    }
+  );
+};
+
+export interface KecamatanStyle {
+  dot: string;
+  barGradient: string;
+  labelText: string;
+  countText: string;
+  cardTheme: string;
+  countBadge: string;
+}
+
+export const KECAMATAN_HIGHEST_STYLE: KecamatanStyle = {
+  dot: 'bg-red-600',
+  barGradient: 'from-red-600 to-rose-500',
+  labelText: 'text-red-700 font-bold',
+  countText: 'text-red-700',
+  cardTheme: 'border-red-400 bg-gradient-to-br from-red-50/90 to-rose-50/85 ring-1 ring-red-200',
+  countBadge: 'text-red-800 bg-white border-red-300'
+};
+
+export const KECAMATAN_STYLES: Record<KecamatanNagekeo, KecamatanStyle> = {
+  Aesesa: {
+    dot: 'bg-blue-600',
+    barGradient: 'from-blue-600 to-blue-400',
+    labelText: 'text-slate-700 font-medium',
+    countText: 'text-slate-800',
+    cardTheme: 'border-blue-200 bg-gradient-to-br from-white to-blue-50/75',
+    countBadge: 'text-blue-900 bg-white border-blue-200'
+  },
+  Nangaroro: {
+    dot: 'bg-violet-600',
+    barGradient: 'from-violet-600 to-purple-400',
+    labelText: 'text-slate-700 font-medium',
+    countText: 'text-slate-800',
+    cardTheme: 'border-violet-200 bg-gradient-to-br from-white to-violet-50/75',
+    countBadge: 'text-violet-900 bg-white border-violet-200'
+  },
+  Boawae: {
+    dot: 'bg-amber-500',
+    barGradient: 'from-amber-500 to-yellow-400',
+    labelText: 'text-slate-700 font-medium',
+    countText: 'text-slate-800',
+    cardTheme: 'border-amber-200 bg-gradient-to-br from-white to-amber-50/75',
+    countBadge: 'text-amber-900 bg-white border-amber-200'
+  },
+  Mauponggo: {
+    dot: 'bg-orange-500',
+    barGradient: 'from-orange-500 to-orange-400',
+    labelText: 'text-slate-700 font-medium',
+    countText: 'text-slate-800',
+    cardTheme: 'border-orange-200 bg-gradient-to-br from-white to-orange-50/75',
+    countBadge: 'text-orange-900 bg-white border-orange-200'
+  },
+  Wolowae: {
+    dot: 'bg-cyan-600',
+    barGradient: 'from-cyan-600 to-sky-400',
+    labelText: 'text-slate-700 font-medium',
+    countText: 'text-slate-800',
+    cardTheme: 'border-cyan-200 bg-gradient-to-br from-white to-cyan-50/75',
+    countBadge: 'text-cyan-900 bg-white border-cyan-200'
+  },
+  'Keo Tengah': {
+    dot: 'bg-fuchsia-600',
+    barGradient: 'from-fuchsia-600 to-pink-400',
+    labelText: 'text-slate-700 font-medium',
+    countText: 'text-slate-800',
+    cardTheme: 'border-fuchsia-200 bg-gradient-to-br from-white to-fuchsia-50/75',
+    countBadge: 'text-fuchsia-900 bg-white border-fuchsia-200'
+  },
+  'Aesesa Selatan': {
+    dot: 'bg-indigo-600',
+    barGradient: 'from-indigo-600 to-indigo-400',
+    labelText: 'text-slate-700 font-medium',
+    countText: 'text-slate-800',
+    cardTheme: 'border-indigo-200 bg-gradient-to-br from-white to-indigo-50/75',
+    countBadge: 'text-indigo-900 bg-white border-indigo-200'
+  }
+};
+
+export const getKecamatanStyle = (
+  kecamatan: KecamatanNagekeo,
+  isHighest: boolean
+): KecamatanStyle => {
+  if (isHighest) return KECAMATAN_HIGHEST_STYLE;
+  return KECAMATAN_STYLES[kecamatan];
+};
+
 export const DAFTAR_STATUS_PENANGANAN = [
   'Pengaduan Masuk',
   'Asesmen & Identifikasi',

@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
 import { KasusKekerasan, KecamatanNagekeo, BentukKekerasan, KategoriKorban, PegawaiSIPELKA } from '../types';
-import { DAFTAR_KECAMATAN, DAFTAR_BENTUK_KEKERASAN } from '../data/nagekeoData';
+import {
+  DAFTAR_KECAMATAN,
+  DAFTAR_BENTUK_KEKERASAN,
+  getKecamatanStyle,
+  getBentukKekerasanStyle
+} from '../data/nagekeoData';
 import { exportCasesToCSV } from '../services/storageService';
 import { Printer, FileSpreadsheet, Download, Shield, Calendar, MapPin, BarChart3, Users, Award } from 'lucide-react';
 
@@ -206,10 +211,15 @@ export const OfficialReportView: React.FC<OfficialReportViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-blue-100">
-              {DAFTAR_BENTUK_KEKERASAN.map((bentuk) => (
+              {DAFTAR_BENTUK_KEKERASAN.map((bentuk) => {
+                const style = getBentukKekerasanStyle(bentuk);
+                return (
                 <tr key={bentuk} className="hover:bg-blue-50/50 transition-colors">
                   <td className="py-2.5 px-3.5 font-bold text-slate-800 border-r border-blue-100">
-                    {bentuk}
+                    <span className="inline-flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${style.dot}`} />
+                      <span>{bentuk}</span>
+                    </span>
                   </td>
                   {kategoriList.map((kat) => {
                     const count = getMatrixCount(bentuk, kat);
@@ -228,7 +238,8 @@ export const OfficialReportView: React.FC<OfficialReportViewProps> = ({
                     {getBentukTotal(bentuk)}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
             <tfoot>
               <tr className="bg-gradient-to-r from-blue-100 via-sky-100 to-blue-50 font-black text-blue-950 border-t-2 border-blue-300">
@@ -267,38 +278,50 @@ export const OfficialReportView: React.FC<OfficialReportViewProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          {DAFTAR_KECAMATAN.map((k, idx) => {
-            const count = filteredCases.filter((c) => c.kecamatanTKP === k.nama).length;
-            const pct = filteredCases.length > 0 ? Math.round((count / filteredCases.length) * 100) : 0;
-            const cardThemes = [
-              'border-blue-200 bg-gradient-to-br from-white to-blue-50/70',
-              'border-sky-200 bg-gradient-to-br from-white to-sky-50/70',
-              'border-indigo-200 bg-gradient-to-br from-white to-indigo-50/70',
-              'border-teal-200 bg-gradient-to-br from-white to-teal-50/70',
-              'border-cyan-200 bg-gradient-to-br from-white to-cyan-50/70',
-              'border-amber-200 bg-gradient-to-br from-white to-amber-50/70',
-              'border-blue-200 bg-gradient-to-br from-white to-blue-50/70'
-            ];
-            const theme = cardThemes[idx % cardThemes.length];
+          {(() => {
+            const countsByKecamatan = DAFTAR_KECAMATAN.map((k) => ({
+              ...k,
+              count: filteredCases.filter((c) => c.kecamatanTKP === k.nama).length
+            }));
+            const maxKecamatanCount = Math.max(...countsByKecamatan.map((k) => k.count), 0);
 
-            return (
-              <div
-                key={k.nama}
-                className={`p-4 rounded-2xl border-2 ${theme} flex flex-col justify-between shadow-xs hover:shadow-md transition-all`}
-              >
-                <div>
-                  <div className="font-extrabold text-blue-950 text-sm">Kec. {k.nama}</div>
-                  <div className="text-[11px] text-slate-500 mt-0.5">{k.ibukota}</div>
+            return countsByKecamatan.map((k) => {
+              const count = k.count;
+              const pct = filteredCases.length > 0 ? Math.round((count / filteredCases.length) * 100) : 0;
+              const isHighest = maxKecamatanCount > 0 && count === maxKecamatanCount;
+              const style = getKecamatanStyle(k.nama, isHighest);
+
+              return (
+                <div
+                  key={k.nama}
+                  className={`p-4 rounded-2xl border-2 ${style.cardTheme} flex flex-col justify-between shadow-xs hover:shadow-md transition-all`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${style.dot}`} />
+                        <div className={`font-extrabold text-sm truncate ${isHighest ? 'text-red-800' : 'text-blue-950'}`}>
+                          Kec. {k.nama}
+                        </div>
+                      </div>
+                      {isHighest && (
+                        <span className="text-[10px] font-extrabold text-red-700 bg-red-100 border border-red-300 px-1.5 py-0.5 rounded-md shrink-0">
+                          Terbanyak
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-500 mt-0.5 pl-4">{k.ibukota}</div>
+                  </div>
+                  <div className="mt-3 pt-2.5 border-t border-slate-200/70 flex items-center justify-between">
+                    <span className="text-slate-600 font-semibold">Kasus:</span>
+                    <span className={`font-mono font-black px-2.5 py-1 rounded-lg border text-xs tabular-nums ${style.countBadge}`}>
+                      {count} ({pct}%)
+                    </span>
+                  </div>
                 </div>
-                <div className="mt-3 pt-2.5 border-t border-blue-200/60 flex items-center justify-between">
-                  <span className="text-slate-600 font-semibold">Kasus:</span>
-                  <span className="font-mono font-black text-blue-900 bg-white px-2.5 py-1 rounded-lg border border-blue-200 text-xs tabular-nums">
-                    {count} ({pct}%)
-                  </span>
-                </div>
-              </div>
-            );
-          })}
+              );
+            });
+          })()}
         </div>
       </div>
 

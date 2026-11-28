@@ -9,7 +9,12 @@ import {
   HubunganPelaku,
   PegawaiSIPELKA
 } from '../types';
-import { DAFTAR_KECAMATAN, DAFTAR_BENTUK_KEKERASAN, DAFTAR_STATUS_PENANGANAN } from '../data/nagekeoData';
+import {
+  DAFTAR_KECAMATAN,
+  DAFTAR_BENTUK_KEKERASAN,
+  DAFTAR_STATUS_PENANGANAN,
+  getBentukKekerasanStyle
+} from '../data/nagekeoData';
 import { generateRegistrationNumber } from '../services/storageService';
 import { sanitizeObjectData, detectSecurityThreat } from '../services/securityService';
 import {
@@ -1312,23 +1317,25 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                 {DAFTAR_BENTUK_KEKERASAN.map((bentuk) => {
                   const isChecked = (formData.bentukKekerasan || []).includes(bentuk);
+                  const style = getBentukKekerasanStyle(bentuk);
                   return (
                     <label
                       key={bentuk}
                       onClick={() => toggleBentukKekerasan(bentuk)}
-                      className={`flex items-center gap-2.5 p-2.5 rounded-lg border text-xs cursor-pointer transition-colors backdrop-blur-xs shadow-2xs ${
-                        isChecked
-                          ? 'bg-indigo-50/95 border-indigo-400 text-indigo-950 font-bold'
-                          : 'bg-white/95 border-slate-300 text-slate-800 font-medium hover:bg-white'
+                      className={`flex items-center justify-between gap-2.5 p-2.5 rounded-lg border text-xs cursor-pointer transition-all backdrop-blur-xs shadow-2xs ${
+                        isChecked ? style.cardChecked : style.cardUnchecked
                       }`}
                     >
-                      <input
-                        type="checkbox"
-                        checked={isChecked}
-                        onChange={() => {}}
-                        className="rounded border-slate-400 text-indigo-900 focus:ring-indigo-600"
-                      />
-                      <span>{bentuk}</span>
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => {}}
+                          className={`rounded border-slate-400 shrink-0 ${style.checkboxAccent}`}
+                        />
+                        <span className="leading-snug">{bentuk}</span>
+                      </span>
+                      <span className={`w-3 h-3 rounded-full shrink-0 ${style.dot}`} />
                     </label>
                   );
                 })}

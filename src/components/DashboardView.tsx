@@ -1,6 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { KasusKekerasan, KecamatanNagekeo, KategoriKorban } from '../types';
-import { DAFTAR_KECAMATAN, DAFTAR_BENTUK_KEKERASAN } from '../data/nagekeoData';
+import {
+  DAFTAR_KECAMATAN,
+  DAFTAR_BENTUK_KEKERASAN,
+  getKecamatanStyle,
+  getBentukKekerasanStyle
+} from '../data/nagekeoData';
 import {
   FolderKanban,
   CheckCircle2,
@@ -187,6 +192,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       prosesOrSelesai
     };
   });
+
+  const highestKecamatanTotal = Math.max(...kecamatanStats.map((k) => k.total), 0);
 
   const maxKecamatanVal = Math.max(
     ...kecamatanStats.flatMap((k) => [k.total, k.prosesOrSelesai]),
@@ -694,8 +701,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <td className="py-2.5 px-2 text-slate-700 whitespace-nowrap">
                           {item.kecamatanTKP}
                         </td>
-                        <td className="py-2.5 px-2 text-slate-700 truncate max-w-[140px]">
-                          {item.bentukKekerasan[0]}
+                        <td className="py-2.5 px-2 text-slate-700 max-w-[160px]">
+                          {item.bentukKekerasan[0] ? (
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[10.5px] font-semibold truncate max-w-full ${
+                                getBentukKekerasanStyle(item.bentukKekerasan[0]).badge
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                  getBentukKekerasanStyle(item.bentukKekerasan[0]).dot
+                                }`}
+                              />
+                              <span className="truncate">{item.bentukKekerasan[0]}</span>
+                            </span>
+                          ) : (
+                            '-'
+                          )}
                         </td>
                         <td className="py-2.5 px-2 text-center whitespace-nowrap">
                           <span
@@ -744,10 +766,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </select>
           </div>
 
-          <div className="flex items-center justify-center gap-5 text-xs font-medium text-slate-600">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-xs font-medium text-slate-600">
             <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[#2176FF]" />
-              <span>Total Kasus</span>
+              <span className="w-2.5 h-2.5 rounded-xs bg-red-600" />
+              <span className="font-semibold text-red-700">Kasus Terbanyak (Merah)</span>
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="inline-flex items-center -space-x-1">
+                <span className="w-2.5 h-2.5 rounded-xs bg-blue-600 ring-1 ring-white" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-violet-600 ring-1 ring-white" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-amber-500 ring-1 ring-white" />
+              </span>
+              <span>Total Kasus (Per Kecamatan)</span>
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-[#18B26B]" />
@@ -758,6 +788,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           {/* Horizontal Paired Bars */}
           <div className="space-y-3 flex-1 flex flex-col justify-center">
             {kecamatanStats.map((k) => {
+              const isHighest = highestKecamatanTotal > 0 && k.total === highestKecamatanTotal;
+              const style = getKecamatanStyle(k.kecamatan, isHighest);
               const totalW = k.total > 0 ? Math.max((k.total / maxKecamatanVal) * 100, 6) : 0;
               const tindakW =
                 k.prosesOrSelesai > 0
@@ -766,19 +798,25 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               return (
                 <div key={k.kecamatan} className="grid grid-cols-12 items-center gap-3">
-                  <div className="col-span-4 sm:col-span-3 text-right text-xs font-medium text-slate-700 truncate">
-                    {k.kecamatan}
+                  <div
+                    className={`col-span-4 sm:col-span-3 flex items-center justify-end gap-1.5 text-right text-xs truncate ${style.labelText}`}
+                    title={isHighest ? `${k.kecamatan} (Kasus Terbanyak)` : k.kecamatan}
+                  >
+                    <span className="truncate">{k.kecamatan}</span>
+                    <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${style.dot}`} />
                   </div>
                   <div className="col-span-8 sm:col-span-9 space-y-1">
                     {/* Bar 1: Total Kasus */}
                     <div className="flex items-center gap-2">
                       <div className="flex-1 bg-slate-100/80 rounded-r-md h-3 overflow-hidden">
                         <div
-                          className="h-full rounded-r-md bg-gradient-to-r from-[#1A73E8] to-[#3B8BFF] transition-all duration-300"
+                          className={`h-full rounded-r-md bg-gradient-to-r ${style.barGradient} transition-all duration-300`}
                           style={{ width: `${totalW}%` }}
                         />
                       </div>
-                      <span className="text-[11px] font-mono font-bold text-slate-800 tabular-nums w-5 text-right">
+                      <span
+                        className={`text-[11px] font-mono font-bold tabular-nums w-5 text-right ${style.countText}`}
+                      >
                         {k.total}
                       </span>
                     </div>

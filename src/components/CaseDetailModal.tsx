@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { KasusKekerasan, StatusPenanganan, CatatanPenanganan, PegawaiSIPELKA } from '../types';
-import { DAFTAR_STATUS_PENANGANAN } from '../data/nagekeoData';
+import { DAFTAR_STATUS_PENANGANAN, getBentukKekerasanStyle } from '../data/nagekeoData';
 import {
   X,
   FileText,
@@ -280,14 +280,18 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
               <div>
                 <h3 className="font-bold text-slate-900 mb-2">Bentuk Kekerasan Teridentifikasi:</h3>
                 <div className="flex flex-wrap gap-2">
-                  {kasus.bentukKekerasan.map((b) => (
-                    <span
-                      key={b}
-                      className="px-2.5 py-1 bg-indigo-50 text-indigo-950 rounded-lg border border-indigo-200 font-semibold text-xs"
-                    >
-                      {b}
-                    </span>
-                  ))}
+                  {kasus.bentukKekerasan.map((b) => {
+                    const style = getBentukKekerasanStyle(b);
+                    return (
+                      <span
+                        key={b}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-semibold text-xs ${style.badge}`}
+                      >
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} />
+                        <span>{b}</span>
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
 

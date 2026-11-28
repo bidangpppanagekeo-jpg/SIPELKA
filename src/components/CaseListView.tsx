@@ -1,6 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { KasusKekerasan, FilterKasusState } from '../types';
-import { DAFTAR_KECAMATAN, DAFTAR_BENTUK_KEKERASAN, DAFTAR_STATUS_PENANGANAN } from '../data/nagekeoData';
+import {
+  DAFTAR_KECAMATAN,
+  DAFTAR_BENTUK_KEKERASAN,
+  DAFTAR_STATUS_PENANGANAN,
+  getBentukKekerasanStyle
+} from '../data/nagekeoData';
 import { exportCasesToCSV, exportBackupJSON } from '../services/storageService';
 import { sanitizeInput } from '../services/securityService';
 import {
@@ -469,11 +474,22 @@ export const CaseListView: React.FC<CaseListViewProps> = ({
 
                     {/* Bentuk Kekerasan */}
                     <td className="py-3 px-4 align-top">
-                      <div className="text-slate-800 font-medium">
-                        {item.bentukKekerasan.slice(0, 2).join(', ')}
+                      <div className="flex flex-wrap items-center gap-1">
+                        {item.bentukKekerasan.slice(0, 2).map((b) => {
+                          const style = getBentukKekerasanStyle(b);
+                          return (
+                            <span
+                              key={b}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold ${style.badge}`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${style.dot}`} />
+                              <span>{b}</span>
+                            </span>
+                          );
+                        })}
                         {item.bentukKekerasan.length > 2 && (
-                          <span className="text-slate-500 text-[11px]">
-                            {' '}+{item.bentukKekerasan.length - 2} lainnya
+                          <span className="text-slate-500 text-[11px] font-medium">
+                            +{item.bentukKekerasan.length - 2} lainnya
                           </span>
                         )}
                       </div>
