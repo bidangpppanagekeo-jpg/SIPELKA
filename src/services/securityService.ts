@@ -65,12 +65,24 @@ export function detectSecurityThreat(input: string): { isMalicious: boolean; rea
   return { isMalicious: false };
 }
 
+const SAFE_IMAGE_DATA_URL_REGEX =
+  /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
+
+export function isSafeImageDataUrl(value: unknown): value is string {
+  return typeof value === 'string' && SAFE_IMAGE_DATA_URL_REGEX.test(value.trim());
+}
+
 /**
  * Sanitasi string input dari ancaman SQL Injection dan XSS
  * Membersihkan karakter berbahaya sambil tetap mempertahankan format teks normal
  */
 export function sanitizeInput(input: string): string {
   if (typeof input !== 'string') return input;
+
+  const trimmed = input.trim();
+  if (SAFE_IMAGE_DATA_URL_REGEX.test(trimmed)) {
+    return trimmed;
+  }
 
   let sanitized = input;
 

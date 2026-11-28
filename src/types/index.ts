@@ -79,6 +79,13 @@ export interface PegawaiSIPELKA {
   tanggalBergabung?: string;
 }
 
+export interface FotoDokumentasiKegiatan {
+  id: string;
+  namaFile: string;
+  dataUrl: string;
+  uploadedAt?: string;
+}
+
 export interface CatatanPenanganan {
   id: string;
   tanggal: string;
@@ -89,6 +96,7 @@ export interface CatatanPenanganan {
   tindakan: string;
   hasilDanCatatan: string;
   statusLayanan?: StatusPenanganan;
+  fotoDokumentasi?: FotoDokumentasiKegiatan[];
 }
 
 export interface DataKorbanItem {

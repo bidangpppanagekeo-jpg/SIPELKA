@@ -3,7 +3,17 @@ import express from 'express';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { KasusKekerasan, PegawaiSIPELKA, DataKorbanItem, DataPelakuItem } from './src/types/index.ts';
+import type {
+  KasusKekerasan,
+  PegawaiSIPELKA,
+  DataKorbanItem,
+  DataPelakuItem,
+  CatatanPenanganan,
+  FotoDokumentasiKegiatan
+} from './src/types/index.ts';
+
+const SAFE_IMAGE_DATA_URL_REGEX =
+  /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
 
 interface SheetConfig {
   sheetUrl: string;
@@ -164,6 +174,36 @@ function normalizePelakuItem(rawItem: Record<string, unknown>): DataPelakuItem {
   };
 }
 
+function normalizeRiwayatItem(rawItem: Record<string, unknown>, idx: number): CatatanPenanganan {
+  const rawFotos = Array.isArray(rawItem.fotoDokumentasi) ? rawItem.fotoDokumentasi : [];
+  const fotoDokumentasi: FotoDokumentasiKegiatan[] = rawFotos
+    .filter((f): f is Record<string, unknown> => Boolean(f && typeof f === 'object'))
+    .filter((f) => typeof f.dataUrl === 'string' && SAFE_IMAGE_DATA_URL_REGEX.test(f.dataUrl.trim()))
+    .map((f, fIdx) => ({
+      id: String(f.id || `FOTO-${idx}-${fIdx}`).trim(),
+      namaFile: String(f.namaFile || `dokumentasi_${fIdx + 1}.jpg`).trim(),
+      dataUrl: String(f.dataUrl).trim(),
+      uploadedAt: f.uploadedAt ? String(f.uploadedAt) : undefined
+    }));
+
+  return {
+    id: String(rawItem.id || `CAT-SHEET-${idx + 1}`).trim(),
+    tanggal: String(rawItem.tanggal || new Date().toISOString().slice(0, 10)).slice(0, 10),
+    petugas: String(rawItem.petugas || '-').trim(),
+    petugasId: rawItem.petugasId ? String(rawItem.petugasId).trim() : undefined,
+    kategoriPetugas: rawItem.kategoriPetugas
+      ? (String(rawItem.kategoriPetugas).trim() as CatatanPenanganan['kategoriPetugas'])
+      : undefined,
+    instansi: String(rawItem.instansi || 'UPTD PPA Dinas PMDP3A Nagekeo').trim(),
+    tindakan: String(rawItem.tindakan || '-').trim(),
+    hasilDanCatatan: String(rawItem.hasilDanCatatan || '-').trim(),
+    statusLayanan: rawItem.statusLayanan
+      ? (String(rawItem.statusLayanan).trim() as CatatanPenanganan['statusLayanan'])
+      : undefined,
+    fotoDokumentasi: fotoDokumentasi.length > 0 ? fotoDokumentasi : undefined
+  };
+}
+
 function normalizeCaseRecord(raw: Record<string, unknown>, idx: number): KasusKekerasan {
   const kecamatanTKP = (String(raw.kecamatanTKP || 'Aesesa').trim() || 'Aesesa') as KasusKekerasan['kecamatanTKP'];
   const primaryKorban = normalizeKorbanItem(raw, kecamatanTKP);
@@ -212,7 +252,11 @@ function normalizeCaseRecord(raw: Record<string, unknown>, idx: number): KasusKe
     : [];
 
   const riwayatRaw = raw.riwayatPenanganan;
-  const riwayatPenanganan = Array.isArray(riwayatRaw) ? riwayatRaw : [];
+  const riwayatPenanganan = Array.isArray(riwayatRaw)
+    ? riwayatRaw
+        .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+        .map((item, rIdx) => normalizeRiwayatItem(item, rIdx))
+    : [];
 
   return {
     id: String(raw.id || `SHEET-KASUS-${nomorRegistrasi || idx + 1}`),

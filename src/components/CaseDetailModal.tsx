@@ -1,24 +1,32 @@
-import React, { useState } from 'react';
-import { KasusKekerasan, StatusPenanganan, CatatanPenanganan, PegawaiSIPELKA } from '../types';
+import React, { useRef, useState } from 'react';
+import {
+  KasusKekerasan,
+  StatusPenanganan,
+  CatatanPenanganan,
+  PegawaiSIPELKA,
+  FotoDokumentasiKegiatan
+} from '../types';
 import { DAFTAR_STATUS_PENANGANAN, getBentukKekerasanStyle } from '../data/nagekeoData';
+import { compressDocumentationPhoto } from '../services/imageService';
+import { isSafeImageDataUrl } from '../services/securityService';
 import {
   X,
-  FileText,
   Printer,
   Edit,
-  Clock,
   Shield,
-  MapPin,
   User,
   Plus,
-  Building,
   CheckCircle,
   AlertTriangle,
   Users,
   Stethoscope,
   Gavel,
   Award,
-  UserCheck
+  UserCheck,
+  Trash2,
+  Camera,
+  Image as ImageIcon,
+  ZoomIn
 } from 'lucide-react';
 
 interface CaseDetailModalProps {
@@ -32,7 +40,18 @@ interface CaseDetailModalProps {
     caseId: string,
     note: Omit<CatatanPenanganan, 'id'>,
     newStatus?: StatusPenanganan
-  ) => void;
+  ) => Promise<boolean> | void;
+  onUpdateProgressNote?: (
+    caseId: string,
+    updatedNote: CatatanPenanganan,
+    newStatus?: StatusPenanganan,
+    customSuccessMessage?: string
+  ) => Promise<boolean> | void;
+  onDeleteProgressNote?: (
+    caseId: string,
+    noteId: string
+  ) => Promise<boolean> | void;
+  showToast?: (msg: string) => void;
   isReadOnly?: boolean;
 }
 
@@ -44,6 +63,9 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
   onEdit,
   onPrint,
   onAddProgressNote,
+  onUpdateProgressNote,
+  onDeleteProgressNote,
+  showToast,
   isReadOnly = false
 }) => {
   const [activeTab, setActiveTab] = useState<'kronologi' | 'identitas' | 'riwayat'>('kronologi');
@@ -80,28 +102,224 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
   const [noteAction, setNoteAction] = useState('');
   const [noteResult, setNoteResult] = useState('');
   const [noteStatus, setNoteStatus] = useState<StatusPenanganan>(kasus.statusPenanganan);
+  const [notePhotos, setNotePhotos] = useState<FotoDokumentasiKegiatan[]>([]);
+  const [isSavingNote, setIsSavingNote] = useState(false);
 
-  const handleSaveNote = (e: React.FormEvent) => {
+  // Edit note inline state
+  const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+  const [editDate, setEditDate] = useState('');
+  const [editOfficer, setEditOfficer] = useState('');
+  const [editOfficerId, setEditOfficerId] = useState('');
+  const [editAgency, setEditAgency] = useState('');
+  const [editAction, setEditAction] = useState('');
+  const [editResult, setEditResult] = useState('');
+  const [editStatus, setEditStatus] = useState<StatusPenanganan>(kasus.statusPenanganan);
+  const [editPhotos, setEditPhotos] = useState<FotoDokumentasiKegiatan[]>([]);
+
+  // Delete confirmation & quick photo upload state
+  const [confirmDeleteNoteId, setConfirmDeleteNoteId] = useState<string | null>(null);
+  const [uploadingNoteId, setUploadingNoteId] = useState<string | null>(null);
+  const [isCompressingPhoto, setIsCompressingPhoto] = useState(false);
+  const [lightboxPhoto, setLightboxPhoto] = useState<{
+    foto: FotoDokumentasiKegiatan;
+    tindakan: string;
+    tanggal: string;
+  } | null>(null);
+
+  const addPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const editPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const quickPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const quickUploadTargetNoteRef = useRef<CatatanPenanganan | null>(null);
+
+  const processSelectedFiles = async (files: FileList | null): Promise<FotoDokumentasiKegiatan[]> => {
+    if (!files || files.length === 0) return [];
+    setIsCompressingPhoto(true);
+    const processed: FotoDokumentasiKegiatan[] = [];
+    try {
+      for (const file of Array.from(files)) {
+        try {
+          const compressed = await compressDocumentationPhoto(file);
+          processed.push(compressed);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : 'Gagal memproses foto dokumentasi.';
+          showToast?.(msg);
+        }
+      }
+    } finally {
+      setIsCompressingPhoto(false);
+    }
+    return processed;
+  };
+
+  const handleAddFormPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newPhotos = await processSelectedFiles(e.target.files);
+    if (newPhotos.length > 0) {
+      setNotePhotos((prev) => [...prev, ...newPhotos]);
+    }
+    e.target.value = '';
+  };
+
+  const handleEditFormPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newPhotos = await processSelectedFiles(e.target.files);
+    if (newPhotos.length > 0) {
+      setEditPhotos((prev) => [...prev, ...newPhotos]);
+    }
+    e.target.value = '';
+  };
+
+  const triggerQuickUploadForNote = (catatan: CatatanPenanganan) => {
+    quickUploadTargetNoteRef.current = catatan;
+    quickPhotoInputRef.current?.click();
+  };
+
+  const handleQuickPhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const targetNote = quickUploadTargetNoteRef.current;
+    const files = e.target.files;
+    if (!targetNote || !files || files.length === 0 || !onUpdateProgressNote) {
+      e.target.value = '';
+      return;
+    }
+
+    setUploadingNoteId(targetNote.id);
+    try {
+      const newPhotos = await processSelectedFiles(files);
+      if (newPhotos.length > 0) {
+        const updatedNote: CatatanPenanganan = {
+          ...targetNote,
+          fotoDokumentasi: [...(targetNote.fotoDokumentasi || []), ...newPhotos]
+        };
+        await onUpdateProgressNote(
+          kasus.id,
+          updatedNote,
+          kasus.statusPenanganan,
+          `${newPhotos.length} foto dokumentasi berhasil ditambahkan pada kegiatan "${targetNote.tindakan}".`
+        );
+      }
+    } finally {
+      setUploadingNoteId(null);
+      quickUploadTargetNoteRef.current = null;
+      e.target.value = '';
+    }
+  };
+
+  const handleRemoveCardPhoto = async (catatan: CatatanPenanganan, fotoId: string) => {
+    if (!onUpdateProgressNote || isReadOnly) return;
+    setUploadingNoteId(catatan.id);
+    try {
+      const nextFotos = (catatan.fotoDokumentasi || []).filter((f) => f.id !== fotoId);
+      const updatedNote: CatatanPenanganan = {
+        ...catatan,
+        fotoDokumentasi: nextFotos.length > 0 ? nextFotos : undefined
+      };
+      await onUpdateProgressNote(
+        kasus.id,
+        updatedNote,
+        kasus.statusPenanganan,
+        'Foto dokumentasi berhasil dihapus.'
+      );
+    } finally {
+      setUploadingNoteId(null);
+    }
+  };
+
+  const handleSaveNote = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!noteAction.trim() || !noteResult.trim()) return;
+    if (!noteAction.trim() || !noteResult.trim() || isSavingNote) return;
 
-    onAddProgressNote(
-      kasus.id,
-      {
-        tanggal: noteDate,
-        petugas: noteOfficer,
-        petugasId: noteOfficerId || undefined,
-        instansi: noteAgency,
-        tindakan: noteAction,
-        hasilDanCatatan: noteResult,
-        statusLayanan: noteStatus
-      },
-      noteStatus
-    );
+    setIsSavingNote(true);
+    try {
+      const result = await onAddProgressNote(
+        kasus.id,
+        {
+          tanggal: noteDate,
+          petugas: noteOfficer,
+          petugasId: noteOfficerId || undefined,
+          instansi: noteAgency,
+          tindakan: noteAction,
+          hasilDanCatatan: noteResult,
+          statusLayanan: noteStatus,
+          fotoDokumentasi: notePhotos.length > 0 ? notePhotos : undefined
+        },
+        noteStatus
+      );
 
-    setNoteAction('');
-    setNoteResult('');
+      if (result !== false) {
+        setNoteAction('');
+        setNoteResult('');
+        setNotePhotos([]);
+        setShowAddNoteForm(false);
+      }
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
+
+  const startEditingNote = (catatan: CatatanPenanganan) => {
     setShowAddNoteForm(false);
+    setConfirmDeleteNoteId(null);
+    setEditingNoteId(catatan.id);
+    setEditDate(catatan.tanggal || new Date().toISOString().slice(0, 10));
+    setEditOfficer(catatan.petugas || '');
+    setEditOfficerId(catatan.petugasId || '');
+    setEditAgency(catatan.instansi || 'UPTD PPA Dinas PMDP3A Nagekeo');
+    setEditAction(catatan.tindakan || '');
+    setEditResult(catatan.hasilDanCatatan || '');
+    setEditStatus(catatan.statusLayanan || kasus.statusPenanganan);
+    setEditPhotos(catatan.fotoDokumentasi || []);
+  };
+
+  const cancelEditingNote = () => {
+    setEditingNoteId(null);
+    setEditPhotos([]);
+  };
+
+  const handleSaveEditedNote = async (e: React.FormEvent, originalNote: CatatanPenanganan) => {
+    e.preventDefault();
+    if (!editAction.trim() || !editResult.trim() || !onUpdateProgressNote || isSavingNote) return;
+
+    setIsSavingNote(true);
+    try {
+      const updatedNote: CatatanPenanganan = {
+        ...originalNote,
+        tanggal: editDate,
+        petugas: editOfficer,
+        petugasId: editOfficerId || undefined,
+        instansi: editAgency,
+        tindakan: editAction,
+        hasilDanCatatan: editResult,
+        statusLayanan: editStatus,
+        fotoDokumentasi: editPhotos.length > 0 ? editPhotos : undefined
+      };
+
+      const isLatestNote = kasus.riwayatPenanganan?.[0]?.id === originalNote.id;
+      const result = await onUpdateProgressNote(
+        kasus.id,
+        updatedNote,
+        isLatestNote ? editStatus : kasus.statusPenanganan
+      );
+      if (result !== false) {
+        setEditingNoteId(null);
+        setEditPhotos([]);
+      }
+    } finally {
+      setIsSavingNote(false);
+    }
+  };
+
+  const handleConfirmDeleteNote = async (noteId: string) => {
+    if (!onDeleteProgressNote || isSavingNote) return;
+    setIsSavingNote(true);
+    try {
+      const result = await onDeleteProgressNote(kasus.id, noteId);
+      if (result !== false) {
+        setConfirmDeleteNoteId(null);
+        if (editingNoteId === noteId) {
+          setEditingNoteId(null);
+        }
+      }
+    } finally {
+      setIsSavingNote(false);
+    }
   };
 
   const daftarKorbanList =
@@ -592,16 +810,31 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
           {/* TAB 3: Riwayat Pendampingan & Tindakan */}
           {activeTab === 'riwayat' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
+              {/* Hidden file input for quick photo upload on any existing timeline card */}
+              <input
+                ref={quickPhotoInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleQuickPhotoFileChange}
+                className="hidden"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="font-bold text-slate-900">Catatan Tindakan Pendampingan Kasus</h3>
                   <p className="text-slate-500 text-[11px]">
-                    Rekam jejak setiap langkah penanganan medis, hukum, psikologis, atau mediasi
+                    Rekam jejak setiap langkah penanganan medis, hukum, psikologis, mediasi, beserta foto dokumentasi kegiatan
                   </p>
                 </div>
                 {!isReadOnly && !showAddNoteForm && (
                   <button
-                    onClick={() => setShowAddNoteForm(true)}
+                    type="button"
+                    onClick={() => {
+                      setEditingNoteId(null);
+                      setConfirmDeleteNoteId(null);
+                      setShowAddNoteForm(true);
+                    }}
                     className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-900 hover:bg-indigo-950 text-white rounded-lg font-semibold text-xs shadow-sm"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -624,6 +857,7 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
                         <span>Pilih Pegawai / Petugas SIPELKA Terdaftar:</span>
                       </label>
                       <select
+                        value={noteOfficerId}
                         onChange={(e) => {
                           const selId = e.target.value;
                           const found = pegawaiList.find((p) => p.id === selId);
@@ -707,7 +941,76 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
                     />
                   </div>
 
-                  <div className="flex items-center justify-between gap-3 pt-1">
+                  {/* Upload Foto Dokumentasi pada Form Tambah */}
+                  <div className="p-3 bg-white rounded-lg border border-dashed border-indigo-300 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="font-semibold text-slate-800 flex items-center gap-1.5">
+                          <ImageIcon className="w-3.5 h-3.5 text-indigo-700" />
+                          <span>Foto Dokumentasi Kegiatan (Opsional)</span>
+                        </span>
+                        <span className="text-[11px] text-slate-500">
+                          Foto akan otomatis dioptimalkan agar tersinkron ke Google Spreadsheet
+                        </span>
+                      </div>
+                      <input
+                        ref={addPhotoInputRef}
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={handleAddFormPhotoChange}
+                        className="hidden"
+                      />
+                      <button
+                        type="button"
+                        disabled={isCompressingPhoto}
+                        onClick={() => addPhotoInputRef.current?.click()}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-200 rounded-lg font-semibold text-xs transition-colors"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                        <span>{isCompressingPhoto ? 'Memproses Foto...' : 'Upload Foto Dokumentasi'}</span>
+                      </button>
+                    </div>
+
+                    {notePhotos.length > 0 && (
+                      <div className="flex flex-wrap gap-2.5 pt-1">
+                        {notePhotos.map(
+                          (foto) =>
+                            isSafeImageDataUrl(foto.dataUrl) && (
+                              <div
+                                key={foto.id}
+                                className="relative group w-20 h-20 rounded-lg border border-slate-200 overflow-hidden bg-slate-100"
+                              >
+                                <img
+                                  src={foto.dataUrl}
+                                  alt={foto.namaFile}
+                                  onClick={() =>
+                                    setLightboxPhoto({
+                                      foto,
+                                      tindakan: noteAction || 'Dokumentasi Kegiatan Pendampingan',
+                                      tanggal: noteDate
+                                    })
+                                  }
+                                  className="w-full h-full object-cover cursor-pointer"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setNotePhotos((prev) => prev.filter((item) => item.id !== foto.id))
+                                  }
+                                  title="Hapus foto"
+                                  className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center shadow hover:bg-rose-700"
+                                >
+                                  <X className="w-3 h-3" />
+                                </button>
+                              </div>
+                            )
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                     <div className="flex items-center gap-2">
                       <label className="text-slate-700 font-semibold whitespace-nowrap">
                         Perbarui Status Berkas:
@@ -728,16 +1031,21 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setShowAddNoteForm(false)}
+                        onClick={() => {
+                          setShowAddNoteForm(false);
+                          setNotePhotos([]);
+                        }}
+                        disabled={isSavingNote}
                         className="px-3 py-1.5 bg-white border border-slate-300 rounded text-slate-700 font-medium hover:bg-slate-50"
                       >
                         Batal
                       </button>
                       <button
                         type="submit"
-                        className="px-4 py-1.5 bg-indigo-900 text-white rounded font-bold hover:bg-indigo-950"
+                        disabled={isSavingNote || isCompressingPhoto}
+                        className="px-4 py-1.5 bg-indigo-900 text-white rounded font-bold hover:bg-indigo-950 disabled:opacity-60"
                       >
-                        Simpan Catatan
+                        {isSavingNote ? 'Menyimpan...' : 'Simpan Catatan'}
                       </button>
                     </div>
                   </div>
@@ -747,29 +1055,377 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
               {/* Timeline list */}
               <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
                 {kasus.riwayatPenanganan && kasus.riwayatPenanganan.length > 0 ? (
-                  kasus.riwayatPenanganan.map((catatan) => (
-                    <div key={catatan.id} className="relative space-y-1">
-                      <div className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-indigo-900 ring-4 ring-white" />
-                      <div className="flex items-center gap-2 text-slate-500 text-[11px]">
-                        <span className="font-semibold text-slate-800">{catatan.tanggal}</span>
-                        <span>·</span>
-                        <span className="font-medium text-indigo-950">{catatan.instansi}</span>
-                        <span>·</span>
-                        <span>Oleh: {catatan.petugas}</span>
-                      </div>
-                      <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80 space-y-1">
+                  kasus.riwayatPenanganan.map((catatan) => {
+                    const isEditing = editingNoteId === catatan.id;
+                    const isConfirmingDelete = confirmDeleteNoteId === catatan.id;
+                    const isUploadingThis = uploadingNoteId === catatan.id;
+                    const validPhotos = (catatan.fotoDokumentasi || []).filter((f) =>
+                      isSafeImageDataUrl(f.dataUrl)
+                    );
+
+                    return (
+                      <div key={catatan.id} className="relative space-y-1.5">
+                        <div className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-indigo-900 ring-4 ring-white" />
+
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <p className="font-semibold text-slate-900">{catatan.tindakan}</p>
-                          {catatan.statusLayanan && (
-                            <span className="text-[10px] font-bold text-sky-900 bg-sky-100 border border-sky-200 px-2 py-0.5 rounded">
-                              {catatan.statusLayanan}
-                            </span>
+                          <div className="flex flex-wrap items-center gap-1.5 text-slate-500 text-[11px]">
+                            <span className="font-semibold text-slate-800">{catatan.tanggal}</span>
+                            <span>·</span>
+                            <span className="font-medium text-indigo-950">{catatan.instansi}</span>
+                            <span>·</span>
+                            <span>Oleh: {catatan.petugas}</span>
+                          </div>
+
+                          {!isReadOnly && !isEditing && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={isUploadingThis || isCompressingPhoto || isSavingNote}
+                                onClick={() => triggerQuickUploadForNote(catatan)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 text-[11px] font-semibold transition-colors disabled:opacity-60"
+                                title="Upload Foto Dokumentasi Kegiatan Ini"
+                              >
+                                <Camera className="w-3 h-3" />
+                                <span>{isUploadingThis ? 'Mengunggah...' : 'Upload Foto'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSavingNote || isUploadingThis}
+                                onClick={() => startEditingNote(catatan)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition-colors disabled:opacity-60"
+                                title="Edit Catatan Tindakan"
+                              >
+                                <Edit className="w-3 h-3" />
+                                <span>Edit</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSavingNote || isUploadingThis}
+                                onClick={() =>
+                                  setConfirmDeleteNoteId(isConfirmingDelete ? null : catatan.id)
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition-colors disabled:opacity-60"
+                                title="Hapus Catatan Tindakan"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span>Hapus</span>
+                              </button>
+                            </div>
                           )}
                         </div>
-                        <p className="text-slate-600 leading-relaxed">{catatan.hasilDanCatatan}</p>
+
+                        {/* Inline Delete Confirmation */}
+                        {isConfirmingDelete && !isReadOnly && (
+                          <div className="p-2.5 bg-rose-50 border border-rose-200 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span className="font-semibold text-rose-900">
+                              Hapus catatan tindakan pendampingan ini secara permanen?
+                            </span>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                disabled={isSavingNote}
+                                onClick={() => setConfirmDeleteNoteId(null)}
+                                className="px-2.5 py-1 bg-white border border-slate-300 rounded text-slate-700 font-medium hover:bg-slate-50"
+                              >
+                                Batal
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isSavingNote}
+                                onClick={() => handleConfirmDeleteNote(catatan.id)}
+                                className="px-2.5 py-1 bg-rose-600 text-white rounded font-bold hover:bg-rose-700 disabled:opacity-60"
+                              >
+                                {isSavingNote ? 'Menghapus...' : 'Ya, Hapus'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Inline Edit Form or Normal View Card */}
+                        {isEditing ? (
+                          <form
+                            onSubmit={(e) => handleSaveEditedNote(e, catatan)}
+                            className="p-4 bg-amber-50/60 rounded-xl border border-amber-300 space-y-3"
+                          >
+                            <div className="flex items-center justify-between">
+                              <h4 className="font-bold text-amber-950 text-xs">
+                                Edit Catatan Tindakan Pendampingan
+                              </h4>
+                              <button
+                                type="button"
+                                onClick={cancelEditingNote}
+                                className="text-slate-500 hover:text-slate-700"
+                              >
+                                <X className="w-4 h-4" />
+                              </button>
+                            </div>
+
+                            {pegawaiList.length > 0 && (
+                              <div className="bg-white p-2 rounded-lg border border-amber-200 space-y-1">
+                                <label className="block text-slate-700 font-bold text-[11px]">
+                                  Ganti Petugas SIPELKA (Opsional):
+                                </label>
+                                <select
+                                  value={editOfficerId}
+                                  onChange={(e) => {
+                                    const selId = e.target.value;
+                                    const found = pegawaiList.find((p) => p.id === selId);
+                                    if (found) {
+                                      setEditOfficer(found.nama);
+                                      setEditAgency(found.instansi);
+                                      setEditOfficerId(found.id);
+                                    } else {
+                                      setEditOfficerId('');
+                                    }
+                                  }}
+                                  className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-300 rounded text-xs font-semibold"
+                                >
+                                  <option value="">-- Pertahankan / Pilih Petugas SIPELKA --</option>
+                                  {pegawaiList.map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                      [{p.kategori}] {p.nama} ({p.instansi})
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                              <div>
+                                <label className="block text-slate-700 font-semibold mb-1">
+                                  Tanggal Tindakan
+                                </label>
+                                <input
+                                  type="date"
+                                  value={editDate}
+                                  onChange={(e) => setEditDate(e.target.value)}
+                                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs"
+                                  required
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-slate-700 font-semibold mb-1">
+                                  Petugas / Pendamping
+                                </label>
+                                <input
+                                  type="text"
+                                  value={editOfficer}
+                                  onChange={(e) => setEditOfficer(e.target.value)}
+                                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs"
+                                  required
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-slate-700 font-semibold mb-1">
+                                  Instansi Pelaksana
+                                </label>
+                                <input
+                                  type="text"
+                                  value={editAgency}
+                                  onChange={(e) => setEditAgency(e.target.value)}
+                                  className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs"
+                                  required
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block text-slate-700 font-semibold mb-1">
+                                Bentuk Tindakan / Intervensi
+                              </label>
+                              <input
+                                type="text"
+                                value={editAction}
+                                onChange={(e) => setEditAction(e.target.value)}
+                                className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs"
+                                required
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-slate-700 font-semibold mb-1">
+                                Hasil &amp; Catatan Perkembangan
+                              </label>
+                              <textarea
+                                rows={2}
+                                value={editResult}
+                                onChange={(e) => setEditResult(e.target.value)}
+                                className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs leading-relaxed"
+                                required
+                              />
+                            </div>
+
+                            {/* Photo management in edit mode */}
+                            <div className="p-2.5 bg-white rounded-lg border border-dashed border-amber-300 space-y-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-semibold text-slate-800 flex items-center gap-1.5">
+                                  <ImageIcon className="w-3.5 h-3.5 text-amber-700" />
+                                  <span>Foto Dokumentasi ({editPhotos.length})</span>
+                                </span>
+                                <input
+                                  ref={editPhotoInputRef}
+                                  type="file"
+                                  accept="image/*"
+                                  multiple
+                                  onChange={handleEditFormPhotoChange}
+                                  className="hidden"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={isCompressingPhoto}
+                                  onClick={() => editPhotoInputRef.current?.click()}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded font-semibold text-[11px]"
+                                >
+                                  <Camera className="w-3.5 h-3.5" />
+                                  <span>
+                                    {isCompressingPhoto ? 'Memproses...' : 'Tambah Foto Dokumentasi'}
+                                  </span>
+                                </button>
+                              </div>
+
+                              {editPhotos.length > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                  {editPhotos.map(
+                                    (foto) =>
+                                      isSafeImageDataUrl(foto.dataUrl) && (
+                                        <div
+                                          key={foto.id}
+                                          className="relative w-20 h-20 rounded-lg border border-slate-200 overflow-hidden bg-slate-100"
+                                        >
+                                          <img
+                                            src={foto.dataUrl}
+                                            alt={foto.namaFile}
+                                            onClick={() =>
+                                              setLightboxPhoto({
+                                                foto,
+                                                tindakan: editAction,
+                                                tanggal: editDate
+                                              })
+                                            }
+                                            className="w-full h-full object-cover cursor-pointer"
+                                          />
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setEditPhotos((prev) =>
+                                                prev.filter((item) => item.id !== foto.id)
+                                              )
+                                            }
+                                            title="Hapus foto"
+                                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center shadow hover:bg-rose-700"
+                                          >
+                                            <X className="w-3 h-3" />
+                                          </button>
+                                        </div>
+                                      )
+                                  )}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                              <div className="flex items-center gap-2">
+                                <label className="text-slate-700 font-semibold whitespace-nowrap">
+                                  Status Tahapan:
+                                </label>
+                                <select
+                                  value={editStatus}
+                                  onChange={(e) => setEditStatus(e.target.value as StatusPenanganan)}
+                                  className="px-2 py-1 bg-white border border-slate-300 rounded text-xs font-semibold"
+                                >
+                                  {DAFTAR_STATUS_PENANGANAN.map((s) => (
+                                    <option key={s} value={s}>
+                                      {s}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={isSavingNote}
+                                  onClick={cancelEditingNote}
+                                  className="px-3 py-1.5 bg-white border border-slate-300 rounded text-slate-700 font-medium hover:bg-slate-50"
+                                >
+                                  Batal
+                                </button>
+                                <button
+                                  type="submit"
+                                  disabled={isSavingNote || isCompressingPhoto}
+                                  className="px-3.5 py-1.5 bg-indigo-900 text-white rounded font-bold hover:bg-indigo-950 disabled:opacity-60"
+                                >
+                                  {isSavingNote ? 'Menyimpan...' : 'Simpan Perubahan'}
+                                </button>
+                              </div>
+                            </div>
+                          </form>
+                        ) : (
+                          <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="font-semibold text-slate-900">{catatan.tindakan}</p>
+                              {catatan.statusLayanan && (
+                                <span className="text-[10px] font-bold text-sky-900 bg-sky-100 border border-sky-200 px-2 py-0.5 rounded">
+                                  {catatan.statusLayanan}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-slate-600 leading-relaxed">{catatan.hasilDanCatatan}</p>
+
+                            {/* Documentation Photos Gallery */}
+                            {validPhotos.length > 0 && (
+                              <div className="pt-2 border-t border-slate-200/80 space-y-1.5">
+                                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
+                                  <ImageIcon className="w-3.5 h-3.5 text-indigo-700" />
+                                  <span>Dokumentasi Kegiatan ({validPhotos.length} Foto)</span>
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                  {validPhotos.map((foto) => (
+                                    <div
+                                      key={foto.id}
+                                      className="relative group w-20 h-20 rounded-lg border border-slate-200 overflow-hidden bg-white shadow-xs"
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setLightboxPhoto({
+                                            foto,
+                                            tindakan: catatan.tindakan,
+                                            tanggal: catatan.tanggal
+                                          })
+                                        }
+                                        className="w-full h-full block focus:outline-none"
+                                        title={`Lihat ${foto.namaFile}`}
+                                      >
+                                        <img
+                                          src={foto.dataUrl}
+                                          alt={foto.namaFile}
+                                          className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                                        />
+                                        <span className="absolute inset-0 bg-black/0 group-hover:bg-black/25 transition-colors flex items-center justify-center">
+                                          <ZoomIn className="w-4 h-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                                        </span>
+                                      </button>
+                                      {!isReadOnly && (
+                                        <button
+                                          type="button"
+                                          disabled={isUploadingThis || isSavingNote}
+                                          onClick={() => handleRemoveCardPhoto(catatan, foto.id)}
+                                          title="Hapus foto dokumentasi ini"
+                                          className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600/90 hover:bg-rose-700 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow"
+                                        >
+                                          <X className="w-3 h-3" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <div className="p-4 bg-slate-50 rounded-lg text-slate-500 italic text-center">
                     Belum ada riwayat pendampingan yang dicatat.
@@ -798,6 +1454,42 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
           </button>
         </div>
       </div>
+
+      {/* In-modal Photo Lightbox Preview */}
+      {lightboxPhoto && isSafeImageDataUrl(lightboxPhoto.foto.dataUrl) && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4"
+          onClick={() => setLightboxPhoto(null)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-900 truncate">{lightboxPhoto.tindakan}</p>
+                <p className="text-[11px] text-slate-500">
+                  {lightboxPhoto.tanggal} · {lightboxPhoto.foto.namaFile}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLightboxPhoto(null)}
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-200"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 bg-slate-900 flex items-center justify-center max-h-[75vh]">
+              <img
+                src={lightboxPhoto.foto.dataUrl}
+                alt={lightboxPhoto.foto.namaFile}
+                className="max-w-full max-h-[68vh] object-contain rounded"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

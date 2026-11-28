@@ -6,6 +6,7 @@ import {
   computeOfficialReportSummary,
   resolveSignatories
 } from '../services/reportMetricsService';
+import { isSafeImageDataUrl } from '../services/securityService';
 
 const LOGO_NAGEKEO = '/assets/aistudio/Logo-Kabupaten-Nagekeo11-removebg-preview_44ae2cef.png';
 
@@ -436,7 +437,22 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                           )}
                         </td>
                         <td className="border border-black p-1.5 align-top">
-                          {note.hasilDanCatatan || '-'}
+                          <p>{note.hasilDanCatatan || '-'}</p>
+                          {Array.isArray(note.fotoDokumentasi) &&
+                            note.fotoDokumentasi.some((f) => isSafeImageDataUrl(f.dataUrl)) && (
+                              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                {note.fotoDokumentasi
+                                  .filter((f) => isSafeImageDataUrl(f.dataUrl))
+                                  .map((foto) => (
+                                    <img
+                                      key={foto.id}
+                                      src={foto.dataUrl}
+                                      alt={foto.namaFile}
+                                      className="w-12 h-12 object-cover border border-slate-400"
+                                    />
+                                  ))}
+                              </div>
+                            )}
                         </td>
                       </tr>
                     ))

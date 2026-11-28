@@ -1,5 +1,12 @@
-import { KasusKekerasan, PegawaiSIPELKA, DataKorbanItem, DataPelakuItem } from '../types';
-import { sanitizeObjectData } from './securityService';
+import {
+  KasusKekerasan,
+  PegawaiSIPELKA,
+  DataKorbanItem,
+  DataPelakuItem,
+  CatatanPenanganan,
+  FotoDokumentasiKegiatan
+} from '../types';
+import { sanitizeObjectData, isSafeImageDataUrl } from './securityService';
 import {
   readSheetConfigFromFirestore,
   saveSheetConfigToFirestore,
@@ -114,6 +121,36 @@ function normalizeClientPelakuItem(rawItem: Record<string, unknown>): DataPelaku
   };
 }
 
+function normalizeClientRiwayatItem(rawItem: Record<string, unknown>, idx: number): CatatanPenanganan {
+  const rawFotos = Array.isArray(rawItem.fotoDokumentasi) ? rawItem.fotoDokumentasi : [];
+  const fotoDokumentasi: FotoDokumentasiKegiatan[] = rawFotos
+    .filter((f): f is Record<string, unknown> => Boolean(f && typeof f === 'object'))
+    .filter((f) => isSafeImageDataUrl(f.dataUrl))
+    .map((f, fIdx) => ({
+      id: String(f.id || `FOTO-${idx}-${fIdx}`).trim(),
+      namaFile: String(f.namaFile || `dokumentasi_${fIdx + 1}.jpg`).trim(),
+      dataUrl: String(f.dataUrl).trim(),
+      uploadedAt: f.uploadedAt ? String(f.uploadedAt) : undefined
+    }));
+
+  return {
+    id: String(rawItem.id || `CAT-SHEET-${idx + 1}`).trim(),
+    tanggal: String(rawItem.tanggal || new Date().toISOString().slice(0, 10)).slice(0, 10),
+    petugas: String(rawItem.petugas || '-').trim(),
+    petugasId: rawItem.petugasId ? String(rawItem.petugasId).trim() : undefined,
+    kategoriPetugas: rawItem.kategoriPetugas
+      ? (String(rawItem.kategoriPetugas).trim() as CatatanPenanganan['kategoriPetugas'])
+      : undefined,
+    instansi: String(rawItem.instansi || 'UPTD PPA Dinas PMDP3A Nagekeo').trim(),
+    tindakan: String(rawItem.tindakan || '-').trim(),
+    hasilDanCatatan: String(rawItem.hasilDanCatatan || '-').trim(),
+    statusLayanan: rawItem.statusLayanan
+      ? (String(rawItem.statusLayanan).trim() as CatatanPenanganan['statusLayanan'])
+      : undefined,
+    fotoDokumentasi: fotoDokumentasi.length > 0 ? fotoDokumentasi : undefined
+  };
+}
+
 function normalizeClientCaseRecord(raw: Record<string, unknown>, idx: number): KasusKekerasan {
   const kecamatanTKP = (String(raw.kecamatanTKP || 'Aesesa').trim() || 'Aesesa') as KasusKekerasan['kecamatanTKP'];
   const primaryKorban = normalizeClientKorbanItem(raw, kecamatanTKP);
@@ -206,7 +243,11 @@ function normalizeClientCaseRecord(raw: Record<string, unknown>, idx: number): K
     tenagaMedis: raw.tenagaMedis ? String(raw.tenagaMedis) : undefined,
     tenagaMedisId: raw.tenagaMedisId ? String(raw.tenagaMedisId) : undefined,
     layananDibutuhkan: toList(raw.layananDibutuhkan),
-    riwayatPenanganan: Array.isArray(raw.riwayatPenanganan) ? (raw.riwayatPenanganan as KasusKekerasan['riwayatPenanganan']) : [],
+    riwayatPenanganan: Array.isArray(raw.riwayatPenanganan)
+      ? raw.riwayatPenanganan
+          .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+          .map((item, rIdx) => normalizeClientRiwayatItem(item, rIdx))
+      : [],
     keteranganTambahan: raw.keteranganTambahan ? String(raw.keteranganTambahan) : ''
   };
 }

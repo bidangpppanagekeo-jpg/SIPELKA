@@ -106,6 +106,9 @@ export default function App() {
       setSheetConfig(activeCfg);
       setCases(liveData.cases);
       setPegawaiList(liveData.pegawai);
+      setSelectedCaseForDetail((prev) =>
+        prev ? liveData.cases.find((c) => c.id === prev.id) || prev : null
+      );
       setSheetSyncNotice({
         configured: liveData.configured,
         message: liveData.message,
@@ -271,17 +274,53 @@ export default function App() {
     await refreshLiveSheetData(true);
   };
 
+  const syncUpdatedCaseNotes = async (
+    updatedCase: KasusKekerasan,
+    originalNomorRegistrasi: string,
+    successMessage: string
+  ): Promise<boolean> => {
+    const serializedSize = JSON.stringify(updatedCase).length;
+    if (serializedSize > 48000) {
+      showToast(
+        'Kapasitas foto dokumentasi pada berkas ini sudah mencapai batas maksimal Google Spreadsheet (~4-5 foto). Hapus sebagian foto terlebih dahulu.'
+      );
+      return false;
+    }
+
+    const res = await sendDataToGoogleSheetWebhook(
+      {
+        action: 'EDIT_CASE',
+        timestamp: new Date().toISOString(),
+        originalNomorRegistrasi,
+        ...updatedCase
+      },
+      sheetConfig
+    );
+
+    if (!res.success) {
+      showToast(`Gagal menyimpan ke Google Spreadsheet: ${res.message}`);
+      return false;
+    }
+
+    setCases((prev) => prev.map((c) => (c.id === updatedCase.id ? updatedCase : c)));
+    setSelectedCaseForDetail(updatedCase);
+    showToast(successMessage);
+    await refreshLiveSheetData(true);
+    return true;
+  };
+
   const handleAddProgressNote = async (
     caseId: string,
     note: Omit<CatatanPenanganan, 'id'>,
     newStatus?: StatusPenanganan
-  ) => {
+  ): Promise<boolean> => {
+    if (isPimpinan) return false;
     const target = cases.find((c) => c.id === caseId);
-    if (!target) return;
+    if (!target) return false;
 
     if (!sheetConfig.webhookUrl) {
       showToast('URL Webhook Google Spreadsheet belum diatur.');
-      return;
+      return false;
     }
 
     const sanitizedNote = sanitizeObjectData(note);
@@ -296,25 +335,67 @@ export default function App() {
       riwayatPenanganan: [newNote, ...(target.riwayatPenanganan || [])]
     };
 
-    const res = await sendDataToGoogleSheetWebhook(
-      {
-        action: 'EDIT_CASE',
-        timestamp: new Date().toISOString(),
-        originalNomorRegistrasi: target.nomorRegistrasi,
-        ...updatedCase
-      },
-      sheetConfig
+    return syncUpdatedCaseNotes(
+      updatedCase,
+      target.nomorRegistrasi,
+      'Catatan tindakan pendampingan berhasil disimpan ke Google Spreadsheet.'
     );
+  };
 
-    if (!res.success) {
-      showToast(`Gagal menyimpan catatan ke Google Spreadsheet: ${res.message}`);
-      return;
+  const handleUpdateProgressNote = async (
+    caseId: string,
+    updatedNote: CatatanPenanganan,
+    newStatus?: StatusPenanganan,
+    customSuccessMessage?: string
+  ): Promise<boolean> => {
+    if (isPimpinan) return false;
+    const target = cases.find((c) => c.id === caseId);
+    if (!target) return false;
+
+    if (!sheetConfig.webhookUrl) {
+      showToast('URL Webhook Google Spreadsheet belum diatur.');
+      return false;
     }
 
-    setCases((prev) => prev.map((c) => (c.id === caseId ? updatedCase : c)));
-    setSelectedCaseForDetail(updatedCase);
-    showToast('Catatan tindakan pendampingan berhasil disimpan ke Google Spreadsheet.');
-    await refreshLiveSheetData(true);
+    const sanitizedNote = sanitizeObjectData(updatedNote);
+    const updatedCase: KasusKekerasan = {
+      ...target,
+      statusPenanganan: newStatus || target.statusPenanganan,
+      riwayatPenanganan: (target.riwayatPenanganan || []).map((item) =>
+        item.id === sanitizedNote.id ? sanitizedNote : item
+      )
+    };
+
+    return syncUpdatedCaseNotes(
+      updatedCase,
+      target.nomorRegistrasi,
+      customSuccessMessage || 'Perubahan catatan pendampingan berhasil diperbarui di Google Spreadsheet.'
+    );
+  };
+
+  const handleDeleteProgressNote = async (
+    caseId: string,
+    noteId: string
+  ): Promise<boolean> => {
+    if (isPimpinan) return false;
+    const target = cases.find((c) => c.id === caseId);
+    if (!target) return false;
+
+    if (!sheetConfig.webhookUrl) {
+      showToast('URL Webhook Google Spreadsheet belum diatur.');
+      return false;
+    }
+
+    const updatedCase: KasusKekerasan = {
+      ...target,
+      riwayatPenanganan: (target.riwayatPenanganan || []).filter((item) => item.id !== noteId)
+    };
+
+    return syncUpdatedCaseNotes(
+      updatedCase,
+      target.nomorRegistrasi,
+      'Catatan tindakan pendampingan berhasil dihapus dari Google Spreadsheet.'
+    );
   };
 
   // Pegawai Handlers (Langsung ke Google Spreadsheet)
@@ -651,6 +732,9 @@ export default function App() {
           onEdit={handleEditCase}
           onPrint={handlePrintCase}
           onAddProgressNote={handleAddProgressNote}
+          onUpdateProgressNote={handleUpdateProgressNote}
+          onDeleteProgressNote={handleDeleteProgressNote}
+          showToast={showToast}
           isReadOnly={authSession.user?.role === 'pimpinan'}
         />
       )}
