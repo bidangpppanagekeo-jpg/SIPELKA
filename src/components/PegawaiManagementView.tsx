@@ -43,8 +43,9 @@ interface PegawaiManagementViewProps {
 }
 
 const KATEGORI_OPTIONS: KategoriPegawai[] = [
-  'Admin SIPELKA',
+  'Kepala Dinas',
   'Kepala Bidang',
+  'Admin SIPELKA',
   'Tenaga Pendamping Bidang PPPA',
   'Tenaga Pendamping Unit PPA Polres',
   'Tenaga Medis Visum'
@@ -191,6 +192,8 @@ export const PegawaiManagementView: React.FC<PegawaiManagementViewProps> = ({
         c.tenagaMedis === pegawai.nama ||
         c.adminSipelkaId === pegawai.id ||
         c.adminSipelka === pegawai.nama ||
+        c.kepalaDinasId === pegawai.id ||
+        c.kepalaDinas === pegawai.nama ||
         c.kepalaBidangId === pegawai.id ||
         c.kepalaBidang === pegawai.nama ||
         (c.riwayatPenanganan &&
@@ -203,8 +206,9 @@ export const PegawaiManagementView: React.FC<PegawaiManagementViewProps> = ({
 
   // KPI Stats
   const stats = useMemo(() => {
-    const adminCount = pegawaiList.filter((p) => p.kategori === 'Admin SIPELKA').length;
+    const kadisCount = pegawaiList.filter((p) => p.kategori === 'Kepala Dinas').length;
     const kabidCount = pegawaiList.filter((p) => p.kategori === 'Kepala Bidang').length;
+    const adminCount = pegawaiList.filter((p) => p.kategori === 'Admin SIPELKA').length;
     const pppaCount = pegawaiList.filter(
       (p) => p.kategori === 'Tenaga Pendamping Bidang PPPA'
     ).length;
@@ -215,8 +219,9 @@ export const PegawaiManagementView: React.FC<PegawaiManagementViewProps> = ({
 
     return {
       total: pegawaiList.length,
-      adminCount,
+      kadisCount,
       kabidCount,
+      adminCount,
       pppaCount,
       polresCount,
       medisCount
@@ -225,6 +230,14 @@ export const PegawaiManagementView: React.FC<PegawaiManagementViewProps> = ({
 
   const getKategoriBadge = (kat: KategoriPegawai) => {
     switch (kat) {
+      case 'Kepala Dinas':
+        return {
+          bg: 'bg-rose-100 text-rose-900 border-rose-300',
+          icon: Award,
+          iconColor: 'text-rose-700 bg-rose-100',
+          gradient: 'from-rose-500/10 via-amber-500/5 to-white',
+          border: 'border-rose-300'
+        };
       case 'Admin SIPELKA':
         return {
           bg: 'bg-blue-100 text-blue-900 border-blue-200',
@@ -304,7 +317,7 @@ export const PegawaiManagementView: React.FC<PegawaiManagementViewProps> = ({
               Kelola Data Pegawai & Tim Penanganan PPPA
             </h1>
             <p className="text-xs sm:text-sm text-slate-700 font-medium max-w-2xl leading-relaxed">
-              Pencatatan data Admin SIPELKA, Kepala Bidang, Tenaga Pendamping PPPA, Tenaga Pendamping Unit PPA Polres, dan Tenaga Medis Visum. Data tersinkronisasi otomatis dengan register perkara dan riwayat penanganan.
+              Pencatatan data Kepala Dinas, Kepala Bidang, Admin SIPELKA, Tenaga Pendamping PPPA, Tenaga Pendamping Unit PPA Polres, dan Tenaga Medis Visum. Data Kepala Dinas dan Kepala Bidang terhubung otomatis sebagai penandatangan di seluruh berkas cetak resmi.
             </p>
           </div>
 
@@ -347,14 +360,14 @@ export const PegawaiManagementView: React.FC<PegawaiManagementViewProps> = ({
       </div>
 
       {/* 2. KPI Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
-        <div className="bg-gradient-to-br from-white to-blue-50/70 p-4 rounded-2xl border-2 border-blue-200/80 shadow-xs flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center shrink-0">
-            <Shield className="w-5 h-5" />
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="bg-gradient-to-br from-white to-rose-50/70 p-4 rounded-2xl border-2 border-rose-200/80 shadow-xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-800 flex items-center justify-center shrink-0">
+            <Award className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Admin SIPELKA</div>
-            <div className="text-lg font-black text-blue-950">{stats.adminCount} Petugas</div>
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Kepala Dinas</div>
+            <div className="text-lg font-black text-rose-950">{stats.kadisCount} Pejabat</div>
           </div>
         </div>
 
@@ -365,6 +378,16 @@ export const PegawaiManagementView: React.FC<PegawaiManagementViewProps> = ({
           <div>
             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Kepala Bidang</div>
             <div className="text-lg font-black text-amber-950">{stats.kabidCount} Pejabat</div>
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-white to-blue-50/70 p-4 rounded-2xl border-2 border-blue-200/80 shadow-xs flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-800 flex items-center justify-center shrink-0">
+            <Shield className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Admin SIPELKA</div>
+            <div className="text-lg font-black text-blue-950">{stats.adminCount} Petugas</div>
           </div>
         </div>
 
@@ -388,7 +411,7 @@ export const PegawaiManagementView: React.FC<PegawaiManagementViewProps> = ({
           </div>
         </div>
 
-        <div className="bg-gradient-to-br from-white to-emerald-50/70 p-4 rounded-2xl border-2 border-emerald-200/80 shadow-xs flex items-center gap-3 col-span-2 sm:col-span-1">
+        <div className="bg-gradient-to-br from-white to-emerald-50/70 p-4 rounded-2xl border-2 border-emerald-200/80 shadow-xs flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
             <Stethoscope className="w-5 h-5" />
           </div>
@@ -692,9 +715,19 @@ export const PegawaiManagementView: React.FC<PegawaiManagementViewProps> = ({
                   </label>
                   <select
                     value={formData.kategori}
-                    onChange={(e) =>
-                      setFormData({ ...formData, kategori: e.target.value as KategoriPegawai })
-                    }
+                    onChange={(e) => {
+                      const nextKat = e.target.value as KategoriPegawai;
+                      setFormData((prev) => ({
+                        ...prev,
+                        kategori: nextKat,
+                        jabatan:
+                          !prev.jabatan && nextKat === 'Kepala Dinas'
+                            ? 'Kepala Dinas PMDP3A Kabupaten Nagekeo'
+                            : !prev.jabatan && nextKat === 'Kepala Bidang'
+                            ? 'Kepala Bidang Pemberdayaan Perempuan & Perlindungan Anak'
+                            : prev.jabatan
+                      }));
+                    }}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-semibold focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
                   >
                     {KATEGORI_OPTIONS.map((kat) => (

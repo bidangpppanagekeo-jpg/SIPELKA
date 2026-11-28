@@ -191,7 +191,7 @@ export const GuideView: React.FC<GuideViewProps> = ({
     },
     {
       q: 'Bagaimana cara mencetak Berita Acara atau Surat Tugas Kasus?',
-      a: 'Pada menu "Buku Register", klik ikon dokumen (Cetak Berita Acara) di kolom Aksi Tindakan. Sistem akan menyusun Berita Acara Resmi ber-KOP Surat Dinas PMDP3A Kabupaten Nagekeo lengkap dengan tanda tangan Kepala Bidang dan Petugas Pendamping, siap dicetak atau disimpan ke PDF.'
+      a: 'Pada menu "Buku Register", klik ikon dokumen (Cetak Berita Acara) di kolom Aksi Tindakan. Sistem akan menyusun Berita Acara Resmi ber-KOP Surat Dinas PMDP3A Kabupaten Nagekeo lengkap dengan tanda tangan Kepala Dinas dan Kepala Bidang, siap dicetak atau disimpan ke PDF.'
     },
     {
       q: 'Bagaimana cara mengekspor laporan bulanan ke Excel?',

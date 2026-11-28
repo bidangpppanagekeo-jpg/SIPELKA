@@ -240,12 +240,14 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
   const isEditing = Boolean(initialCase);
 
   const adminPegawai = pegawaiList.filter((p) => p.kategori === 'Admin SIPELKA');
+  const kadisPegawai = pegawaiList.filter((p) => p.kategori === 'Kepala Dinas');
   const kabidPegawai = pegawaiList.filter((p) => p.kategori === 'Kepala Bidang');
   const pppaPegawai = pegawaiList.filter((p) => p.kategori === 'Tenaga Pendamping Bidang PPPA');
   const polresPegawai = pegawaiList.filter((p) => p.kategori === 'Tenaga Pendamping Unit PPA Polres');
   const medisPegawai = pegawaiList.filter((p) => p.kategori === 'Tenaga Medis Visum');
 
   const defaultAdmin = adminPegawai.find((p) => p.status === 'Aktif') || adminPegawai[0];
+  const defaultKadis = kadisPegawai.find((p) => p.status === 'Aktif') || kadisPegawai[0];
   const defaultKabid = kabidPegawai.find((p) => p.status === 'Aktif') || kabidPegawai[0];
   const defaultPppa = pppaPegawai.find((p) => p.status === 'Aktif') || pppaPegawai[0];
 
@@ -320,6 +322,8 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
     petugasPendampingId: initialCase?.petugasPendampingId || defaultPppa?.id || '',
     adminSipelka: initialCase?.adminSipelka || defaultAdmin?.nama || 'Yohanes Sina, S.Sos',
     adminSipelkaId: initialCase?.adminSipelkaId || defaultAdmin?.id || '',
+    kepalaDinas: initialCase?.kepalaDinas || defaultKadis?.nama || 'Drs. Gabriel M. Dhey, M.Si',
+    kepalaDinasId: initialCase?.kepalaDinasId || defaultKadis?.id || '',
     kepalaBidang: initialCase?.kepalaBidang || defaultKabid?.nama || 'Dra. Bernadetha M. Soa, M.Si',
     kepalaBidangId: initialCase?.kepalaBidangId || defaultKabid?.id || '',
     petugasPolres: initialCase?.petugasPolres || '',
@@ -2067,10 +2071,10 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
             </div>
 
             {/* 5. Kepala Bidang PPPA Pengesah */}
-            <div className="space-y-1.5 sm:col-span-2 lg:col-span-2">
+            <div className="space-y-1.5">
               <label className="inline-flex items-center gap-1.5 font-bold text-slate-900 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
                 <Award className="w-3.5 h-3.5 text-amber-700" />
-                <span>Kepala Bidang PPPA (Pejabat Pengesah Laporan Resmi) *</span>
+                <span>Kepala Bidang PPPA (Penandatangan) *</span>
               </label>
               <select
                 value={formData.kepalaBidangId || ''}
@@ -2092,7 +2096,37 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
                 ))}
               </select>
               <p className="inline-block text-[10px] font-medium text-slate-800 bg-white/92 backdrop-blur-xs px-2 py-0.5 rounded-md shadow-2xs">
-                Nama pejabat yang tercantum pada lembar pengesahan berita acara dan laporan resmi.
+                Pejabat penandatangan dari Data Pegawai.
+              </p>
+            </div>
+
+            {/* 6. Kepala Dinas PMDP3A Pengesah */}
+            <div className="space-y-1.5">
+              <label className="inline-flex items-center gap-1.5 font-bold text-slate-900 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                <Award className="w-3.5 h-3.5 text-rose-700" />
+                <span>Kepala Dinas PMDP3A (Penandatangan) *</span>
+              </label>
+              <select
+                value={formData.kepalaDinasId || ''}
+                onChange={(e) => {
+                  const sel = kadisPegawai.find((p) => p.id === e.target.value);
+                  setFormData({
+                    ...formData,
+                    kepalaDinasId: e.target.value,
+                    kepalaDinas: sel?.nama || ''
+                  });
+                }}
+                className="w-full px-2.5 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-600 shadow-xs"
+              >
+                <option value="">-- Pilih Kepala Dinas --</option>
+                {kadisPegawai.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nama} (NIP: {p.nipOrIdentitas})
+                  </option>
+                ))}
+              </select>
+              <p className="inline-block text-[10px] font-medium text-slate-800 bg-white/92 backdrop-blur-xs px-2 py-0.5 rounded-md shadow-2xs">
+                Kepala Dinas penandatangan resmi seluruh berkas cetak.
               </p>
             </div>
           </div>

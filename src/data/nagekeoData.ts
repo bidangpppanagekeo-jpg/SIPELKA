@@ -398,6 +398,21 @@ export const INITIAL_PEGAWAI_DATA: PegawaiSIPELKA[] = [
     tanggalBergabung: '2022-01-10'
   },
 
+  // 1b. Kepala Dinas
+  {
+    id: 'PEG-KAD-001',
+    nama: 'Drs. Gabriel M. Dhey, M.Si',
+    nipOrIdentitas: '19690817 199803 1 009',
+    kategori: 'Kepala Dinas',
+    jabatan: 'Kepala Dinas PMDP3A Kabupaten Nagekeo',
+    instansi: 'Dinas PMDP3A Kab. Nagekeo',
+    telepon: '0812-3700-1100',
+    email: 'kadis.pmdp3a@nagekeokab.go.id',
+    keahlian: 'Pembina Utama & Pejabat Pengesah Berkas Dinas PMDP3A',
+    status: 'Aktif',
+    tanggalBergabung: '2021-01-04'
+  },
+
   // 2. Kepala Bidang
   {
     id: 'PEG-KBD-001',

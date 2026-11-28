@@ -58,8 +58,9 @@ export type StatusPenanganan =
 export type TingkatUrgensi = 'Darurat' | 'Tinggi' | 'Sedang' | 'Rendah';
 
 export type KategoriPegawai =
-  | 'Admin SIPELKA'
+  | 'Kepala Dinas'
   | 'Kepala Bidang'
+  | 'Admin SIPELKA'
   | 'Tenaga Pendamping Bidang PPPA'
   | 'Tenaga Pendamping Unit PPA Polres'
   | 'Tenaga Medis Visum';
@@ -180,6 +181,8 @@ export interface KasusKekerasan {
   petugasPendampingId?: string;
   adminSipelka?: string; // Nama Admin SIPELKA yang menginput
   adminSipelkaId?: string;
+  kepalaDinas?: string; // Nama Kepala Dinas PMDP3A yang mengesahkan
+  kepalaDinasId?: string;
   kepalaBidang?: string; // Nama Kepala Bidang PPPA yang mengesahkan
   kepalaBidangId?: string;
   petugasPolres?: string; // Nama Petugas Unit PPA Polres

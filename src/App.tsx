@@ -70,7 +70,9 @@ export default function App() {
   const [printConfig, setPrintConfig] = useState<{
     type: 'berita_acara' | 'lembar_kasus' | 'laporan_bulanan';
     kasus?: KasusKekerasan;
+    daftarKasus?: KasusKekerasan[];
     periode?: string;
+    tahun?: string;
   } | null>(null);
 
   // Toast / notification
@@ -405,10 +407,16 @@ export default function App() {
     }, 150);
   };
 
-  const handlePrintOfficialReport = (periode: string) => {
+  const handlePrintOfficialReport = (
+    periode: string,
+    filteredCases: KasusKekerasan[],
+    tahun: string
+  ) => {
     setPrintConfig({
       type: 'laporan_bulanan',
-      periode
+      daftarKasus: filteredCases,
+      periode,
+      tahun
     });
     setTimeout(() => {
       window.print();
@@ -673,8 +681,13 @@ export default function App() {
         <PrintDocument
           type={printConfig.type}
           kasus={printConfig.kasus}
-          daftarKasus={printConfig.type === 'laporan_bulanan' ? cases : []}
+          daftarKasus={
+            printConfig.type === 'laporan_bulanan'
+              ? (printConfig.daftarKasus ?? cases)
+              : []
+          }
           periode={printConfig.periode}
+          tahun={printConfig.tahun}
           isAnonymized={isAnonymized}
           pegawaiList={pegawaiList}
         />

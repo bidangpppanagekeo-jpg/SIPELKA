@@ -197,6 +197,8 @@ function normalizeClientCaseRecord(raw: Record<string, unknown>, idx: number): K
     petugasPendampingId: raw.petugasPendampingId ? String(raw.petugasPendampingId) : undefined,
     adminSipelka: raw.adminSipelka ? String(raw.adminSipelka) : undefined,
     adminSipelkaId: raw.adminSipelkaId ? String(raw.adminSipelkaId) : undefined,
+    kepalaDinas: raw.kepalaDinas ? String(raw.kepalaDinas) : undefined,
+    kepalaDinasId: raw.kepalaDinasId ? String(raw.kepalaDinasId) : undefined,
     kepalaBidang: raw.kepalaBidang ? String(raw.kepalaBidang) : undefined,
     kepalaBidangId: raw.kepalaBidangId ? String(raw.kepalaBidangId) : undefined,
     petugasPolres: raw.petugasPolres ? String(raw.petugasPolres) : undefined,

@@ -49,6 +49,13 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
   const [activeTab, setActiveTab] = useState<'kronologi' | 'identitas' | 'riwayat'>('kronologi');
   const [showAddNoteForm, setShowAddNoteForm] = useState(false);
 
+  const activeKadis =
+    (kasus.kepalaDinasId ? pegawaiList.find((p) => p.id === kasus.kepalaDinasId) : undefined) ||
+    pegawaiList.find((p) => p.kategori === 'Kepala Dinas' && p.status === 'Aktif') ||
+    pegawaiList.find((p) => p.kategori === 'Kepala Dinas') ||
+    pegawaiList.find((p) => p.jabatan?.toLowerCase().includes('kepala dinas')) ||
+    (kasus.kepalaDinas ? pegawaiList.find((p) => p.nama === kasus.kepalaDinas) : undefined);
+
   const activeKabid =
     (kasus.kepalaBidangId ? pegawaiList.find((p) => p.id === kasus.kepalaBidangId) : undefined) ||
     pegawaiList.find((p) => p.kategori === 'Kepala Bidang' && p.status === 'Aktif') ||
@@ -322,13 +329,22 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
                     <div className="text-[10px] text-slate-500">RSUD Aeramo / Puskesmas</div>
                   </div>
 
-                  <div className="p-2.5 bg-white rounded-lg border border-slate-200 sm:col-span-2">
+                  <div className="p-2.5 bg-white rounded-lg border border-slate-200">
                     <span className="text-[10px] font-bold text-amber-700 flex items-center gap-1 uppercase">
                       <Award className="w-3 h-3" />
                       Kepala Bidang PPPA (Pengesah)
                     </span>
                     <div className="font-semibold text-slate-900 mt-1">{activeKabid?.nama || kasus.kepalaBidang || 'Dra. Bernadetha M. Soa, M.Si'}</div>
                     <div className="text-[10px] font-mono text-slate-500">NIP. {activeKabid?.nipOrIdentitas || '19740512 200212 2 004'}</div>
+                  </div>
+
+                  <div className="p-2.5 bg-white rounded-lg border border-slate-200">
+                    <span className="text-[10px] font-bold text-rose-700 flex items-center gap-1 uppercase">
+                      <Award className="w-3 h-3" />
+                      Kepala Dinas PMDP3A (Pengesah)
+                    </span>
+                    <div className="font-semibold text-slate-900 mt-1">{activeKadis?.nama || kasus.kepalaDinas || 'Drs. Gabriel M. Dhey, M.Si'}</div>
+                    <div className="text-[10px] font-mono text-slate-500">NIP. {activeKadis?.nipOrIdentitas || '19690817 199803 1 009'}</div>
                   </div>
                 </div>
               </div>
