@@ -161,7 +161,7 @@ export const DAFTAR_BENTUK_KEKERASAN = [
   'Kekerasan Fisik',
   'Kekerasan Psikis',
   'Kekerasan Seksual',
-  'Penelantaran Rumah Tangga',
+  'Penelantaran',
   'Tindak Pidana Perdagangan Orang (TPPO)',
   'Eksploitasi Anak',
   'Kekerasan Berbasis Siber (KBSG)'
@@ -525,7 +525,7 @@ export const INITIAL_KASUS_DATA: KasusKekerasan[] = [
     pekerjaanPelaku: 'Perekrut Tenaga Kerja Ilegal',
     domisiliPelaku: 'Luar Daerah / Batam',
 
-    bentukKekerasan: ['Tindak Pidana Perdagangan Orang (TPPO)', 'Penelantaran Rumah Tangga'],
+    bentukKekerasan: ['Tindak Pidana Perdagangan Orang (TPPO)', 'Penelantaran'],
     ringkasanKronologi:
       'Korban direkrut secara non-prosedural dengan janji bekerja di restoran di Malaysia, namun ditampung secara tidak layak di penampungan ilegal dan gaji ditahan selama 6 bulan serta dokumen disita. Setelah dipulangkan oleh satgas TPPO BP3MI, korban mengalami depresi dan membutuhkan bantuan reintegrasi sosial.',
     dampakKorban: ['Depresi sedang', 'Kerugian finansial berat', 'Kehilangan dokumen kependudukan'],
@@ -584,7 +584,7 @@ export const INITIAL_KASUS_DATA: KasusKekerasan[] = [
     pekerjaanPelaku: 'Petani',
     domisiliPelaku: 'Desa Woewutu, Nangaroro',
 
-    bentukKekerasan: ['Kekerasan Fisik', 'Penelantaran Rumah Tangga'],
+    bentukKekerasan: ['Kekerasan Fisik', 'Penelantaran'],
     ringkasanKronologi:
       'Anak laki-laki usia 8 tahun sering mendapat perlakuan kasar dan dipukul dengan rotan oleh ayah kandung karena dianggap lamban bekerja di kebun, hingga tubuh korban penuh bekas luka cambukan dan anak takut pulang ke rumah.',
     dampakKorban: ['Luka lecet dan lebam di punggung dan kaki', 'Trauma emosional mendalam', 'Bolos sekolah'],
@@ -703,7 +703,7 @@ export const INITIAL_KASUS_DATA: KasusKekerasan[] = [
     pekerjaanPelaku: 'Wiraswasta',
     domisiliPelaku: 'Desa Tendatoto, Wolowae',
 
-    bentukKekerasan: ['Penelantaran Rumah Tangga', 'Kekerasan Psikis'],
+    bentukKekerasan: ['Penelantaran', 'Kekerasan Psikis'],
     ringkasanKronologi:
       'Korban bersama dua balitanya ditinggalkan oleh suami selama lebih dari 8 bulan tanpa nafkah lahir, uang belanja, maupun kabar. Korban mengalami intimidasi verbal dan teror lewat pesan WhatsApp saat meminta tanggung jawab nafkah anak.',
     dampakKorban: ['Kesulitan ekonomi pemenuhan gizi anak', 'Tekanan mental dan kecemasan'],

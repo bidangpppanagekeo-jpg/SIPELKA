@@ -125,6 +125,13 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   </td>
                 </tr>
                 <tr>
+                  <td className="py-1">Tempat / Tanggal Lahir</td>
+                  <td>:</td>
+                  <td>
+                    {[kasus.tempatLahirKorban, kasus.tanggalLahirKorban].filter(Boolean).join(', ') || '-'}
+                  </td>
+                </tr>
+                <tr>
                   <td className="py-1">Jenis Kelamin / Usia</td>
                   <td>:</td>
                   <td>
@@ -159,6 +166,13 @@ export const PrintDocument: React.FC<PrintDocumentProps> = ({
                   <td className="w-4">:</td>
                   <td>
                     {isAnonymized ? `Terlapor (${kasus.hubunganPelaku})` : kasus.namaPelaku}
+                  </td>
+                </tr>
+                <tr>
+                  <td className="py-1">Tempat / Tanggal Lahir</td>
+                  <td>:</td>
+                  <td>
+                    {[kasus.tempatLahirPelaku, kasus.tanggalLahirPelaku].filter(Boolean).join(', ') || '-'}
                   </td>
                 </tr>
                 <tr>

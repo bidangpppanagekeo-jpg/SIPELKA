@@ -17,7 +17,7 @@ export type BentukKekerasan =
   | 'Kekerasan Fisik'
   | 'Kekerasan Psikis'
   | 'Kekerasan Seksual'
-  | 'Penelantaran Rumah Tangga'
+  | 'Penelantaran'
   | 'Tindak Pidana Perdagangan Orang (TPPO)'
   | 'Eksploitasi Anak'
   | 'Kekerasan Berbasis Siber (KBSG)';
@@ -29,7 +29,8 @@ export type TempatKejadian =
   | 'Tempat Kerja'
   | 'Fasilitas Umum / Jalan'
   | 'Media Daring / Siber'
-  | 'Lainnya';
+  | 'Lainnya'
+  | (string & {});
 
 export type HubunganPelaku =
   | 'Suami / Pasangan'
@@ -40,7 +41,8 @@ export type HubunganPelaku =
   | 'Tenaga Pendidik / Guru'
   | 'Majikan / Atasan'
   | 'Orang Tidak Dikenal'
-  | 'Lainnya';
+  | 'Lainnya'
+  | (string & {});
 
 export type StatusPenanganan =
   | 'Pengaduan Masuk'
@@ -106,6 +108,8 @@ export interface KasusKekerasan {
   namaKorban: string;
   namaSamaran: string; // misal "Ny. M" atau "An. B"
   nikKorban?: string;
+  tempatLahirKorban?: string;
+  tanggalLahirKorban?: string;
   jenisKelaminKorban: 'Perempuan' | 'Laki-laki';
   usiaKorban: number;
   kategoriKorban: KategoriKorban;
@@ -120,6 +124,8 @@ export interface KasusKekerasan {
 
   // Terlapor / Terduga Pelaku
   namaPelaku: string;
+  tempatLahirPelaku?: string;
+  tanggalLahirPelaku?: string;
   usiaPelaku?: number;
   jenisKelaminPelaku: 'Laki-laki' | 'Perempuan';
   hubunganPelaku: HubunganPelaku;

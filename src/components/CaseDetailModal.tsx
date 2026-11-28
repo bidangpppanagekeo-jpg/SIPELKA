@@ -376,6 +376,12 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
                     </p>
                   </div>
                   <div>
+                    <span className="text-slate-500">Tempat / Tanggal Lahir:</span>
+                    <p className="font-medium text-slate-800">
+                      {[kasus.tempatLahirKorban, kasus.tanggalLahirKorban].filter(Boolean).join(', ') || '-'}
+                    </p>
+                  </div>
+                  <div>
                     <span className="text-slate-500">Jenis Kelamin / Usia:</span>
                     <p className="font-semibold text-slate-800">
                       {kasus.jenisKelaminKorban} ({kasus.usiaKorban} Tahun)
@@ -422,6 +428,12 @@ export const CaseDetailModal: React.FC<CaseDetailModalProps> = ({
                   <div>
                     <span className="text-slate-500">Hubungan dengan Korban:</span>
                     <p className="font-semibold text-slate-800">{kasus.hubunganPelaku}</p>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Tempat / Tanggal Lahir Terlapor:</span>
+                    <p className="font-medium text-slate-800">
+                      {[kasus.tempatLahirPelaku, kasus.tanggalLahirPelaku].filter(Boolean).join(', ') || '-'}
+                    </p>
                   </div>
                   <div>
                     <span className="text-slate-500">Usia Terlapor:</span>

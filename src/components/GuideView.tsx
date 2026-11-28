@@ -115,8 +115,8 @@ export const GuideView: React.FC<GuideViewProps> = ({
           desc: 'Pilih hubungan yang paling tepat: Suami / Pasangan (KDRT), Orang Tua / Wali, Saudara, Tetangga, Teman / Pacar, Guru / Pendidik, Atasan Kerja, atau Orang Tidak Dikenal.'
         },
         {
-          label: 'Usia & Pekerjaan Pelaku',
-          desc: 'Informasi perkiraan usia dan profesi pelaku untuk melengkapi berkas rujukan hukum ke Unit PPA Polres Nagekeo.'
+          label: 'Tempat/Tanggal Lahir, Usia & Pekerjaan Pelaku',
+          desc: 'Informasi tempat/tanggal lahir, usia, dan profesi pelaku untuk melengkapi berkas rujukan hukum ke Unit PPA Polres Nagekeo.'
         }
       ]
     },
@@ -129,7 +129,7 @@ export const GuideView: React.FC<GuideViewProps> = ({
       items: [
         {
           label: 'Pilihan Bentuk Kekerasan (Bisa Multi-Pilihan)',
-          desc: 'Centang semua bentuk kekerasan yang terjadi: Kekerasan Fisik, Kekerasan Psikis, Kekerasan Seksual, Penelantaran Rumah Tangga, TPPO, Eksploitasi Anak, atau Kekerasan Berbasis Siber (KBSG).'
+          desc: 'Centang semua bentuk kekerasan yang terjadi: Kekerasan Fisik, Kekerasan Psikis, Kekerasan Seksual, Penelantaran, TPPO, Eksploitasi Anak, atau Kekerasan Berbasis Siber (KBSG).'
         },
         {
           label: 'Ringkasan Kronologi Kejadian *',

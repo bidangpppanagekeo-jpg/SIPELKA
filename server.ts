@@ -121,11 +121,12 @@ function normalizeCaseRecord(raw: Record<string, unknown>, idx: number): KasusKe
   const namaKorban = String(raw.namaKorban || '').trim();
   const nomorRegistrasi = String(raw.nomorRegistrasi || `REG/PPA-NGK/SHEET/${idx + 1}`).trim();
   const bentukRaw = raw.bentukKekerasan;
-  const bentukKekerasan = Array.isArray(bentukRaw)
+  const bentukKekerasan = (Array.isArray(bentukRaw)
     ? bentukRaw.map((b) => String(b).trim()).filter(Boolean)
     : typeof bentukRaw === 'string' && bentukRaw.trim()
     ? bentukRaw.split(/[,;]/).map((b) => b.trim()).filter(Boolean)
-    : ['Kekerasan Fisik'];
+    : ['Kekerasan Fisik']
+  ).map((b) => (b === 'Penelantaran Rumah Tangga' ? 'Penelantaran' : b));
 
   const dampakRaw = raw.dampakKorban;
   const dampakKorban = Array.isArray(dampakRaw)
@@ -158,6 +159,8 @@ function normalizeCaseRecord(raw: Record<string, unknown>, idx: number): KasusKe
     namaKorban,
     namaSamaran: String(raw.namaSamaran || buildSamaran(namaKorban, usia, jk)).trim(),
     nikKorban: raw.nikKorban ? String(raw.nikKorban) : '',
+    tempatLahirKorban: raw.tempatLahirKorban ? String(raw.tempatLahirKorban).trim() : '',
+    tanggalLahirKorban: raw.tanggalLahirKorban ? String(raw.tanggalLahirKorban).slice(0, 10) : '',
     jenisKelaminKorban: jk,
     usiaKorban: usia,
     kategoriKorban: (String(raw.kategoriKorban || (usia > 0 && usia < 18 ? (jk === 'Laki-laki' ? 'Anak Laki-Laki' : 'Anak Perempuan') : 'Perempuan Dewasa')).trim()) as KasusKekerasan['kategoriKorban'],
@@ -165,9 +168,13 @@ function normalizeCaseRecord(raw: Record<string, unknown>, idx: number): KasusKe
     pekerjaanKorban: String(raw.pekerjaanKorban || '-').trim(),
     alamatKorban: String(raw.alamatKorban || '-').trim(),
     kecamatanKorban: (String(raw.kecamatanKorban || raw.kecamatanTKP || 'Aesesa').trim() || 'Aesesa') as KasusKekerasan['kecamatanKorban'],
+    desaKelurahanKorban: raw.desaKelurahanKorban ? String(raw.desaKelurahanKorban).trim() : '',
+    rtRwKorban: raw.rtRwKorban ? String(raw.rtRwKorban).trim() : '',
     disabilitas: Boolean(raw.disabilitas),
     jenisDisabilitas: raw.jenisDisabilitas ? String(raw.jenisDisabilitas) : '',
     namaPelaku: String(raw.namaPelaku || '-').trim(),
+    tempatLahirPelaku: raw.tempatLahirPelaku ? String(raw.tempatLahirPelaku).trim() : '',
+    tanggalLahirPelaku: raw.tanggalLahirPelaku ? String(raw.tanggalLahirPelaku).slice(0, 10) : '',
     usiaPelaku: raw.usiaPelaku ? Number(raw.usiaPelaku) : undefined,
     jenisKelaminPelaku: raw.jenisKelaminPelaku === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
     hubunganPelaku: (String(raw.hubunganPelaku || 'Lainnya').trim() || 'Lainnya') as KasusKekerasan['hubunganPelaku'],

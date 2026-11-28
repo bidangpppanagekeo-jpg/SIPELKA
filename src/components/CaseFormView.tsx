@@ -45,7 +45,7 @@ interface CaseFormViewProps {
   isReadOnly?: boolean;
 }
 
-const TEMPAT_KEJADIAN_OPTIONS: TempatKejadian[] = [
+const TEMPAT_KEJADIAN_PRESET_OPTIONS = [
   'Rumah Tangga (KDRT)',
   'Lingkungan Tempat Tinggal / Desa',
   'Sekolah / Satuan Pendidikan',
@@ -53,9 +53,34 @@ const TEMPAT_KEJADIAN_OPTIONS: TempatKejadian[] = [
   'Fasilitas Umum / Jalan',
   'Media Daring / Siber',
   'Lainnya'
-];
+] as const;
 
-const HUBUNGAN_PELAKU_OPTIONS: HubunganPelaku[] = [
+const HUBUNGAN_PELAPOR_PRESET_OPTIONS = [
+  'Korban Langsung',
+  'Orang Tua / Ibu / Ayah Kandung',
+  'Keluarga / Saudara Dekat',
+  'Suami / Istri / Pasangan',
+  'Tetangga / Masyarakat',
+  'Kader Desa / Posyandu',
+  'Pemerintah Desa / Aparat',
+  'Tenaga Pendidik / Guru',
+  'Tenaga Kesehatan / Medis',
+  'Kepolisian / Bhabinkamtibmas',
+  'Lainnya'
+] as const;
+
+const PENDIDIKAN_PRESET_OPTIONS = [
+  'Tidak Sekolah',
+  'TK',
+  'SD',
+  'SMP',
+  'SMA',
+  'D3',
+  'SI',
+  'Lainnya'
+] as const;
+
+const HUBUNGAN_PELAKU_PRESET_OPTIONS = [
   'Suami / Pasangan',
   'Orang Tua / Wali',
   'Saudara / Keluarga Dekat',
@@ -65,7 +90,20 @@ const HUBUNGAN_PELAKU_OPTIONS: HubunganPelaku[] = [
   'Majikan / Atasan',
   'Orang Tidak Dikenal',
   'Lainnya'
-];
+] as const;
+
+function calculateAgeFromBirthDate(birthDateStr: string): number | null {
+  if (!birthDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(birthDateStr)) return null;
+  const birth = new Date(birthDateStr + 'T00:00:00');
+  if (Number.isNaN(birth.getTime())) return null;
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const monthDiff = today.getMonth() - birth.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
+    age -= 1;
+  }
+  return age >= 0 && age <= 120 ? age : null;
+}
 
 const LAYANAN_OPTIONS = [
   'Visum et Repertum (RSUD Aeramo Mbay)',
@@ -98,26 +136,68 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
   const defaultKabid = kabidPegawai.find((p) => p.status === 'Aktif') || kabidPegawai[0];
   const defaultPppa = pppaPegawai.find((p) => p.status === 'Aktif') || pppaPegawai[0];
 
+  const initHubunganPelapor = initialCase?.hubunganPelaporDenganKorban || 'Korban Langsung';
+  const initHubunganPelaporIsCustom =
+    initHubunganPelapor === 'Lainnya' ||
+    !(HUBUNGAN_PELAPOR_PRESET_OPTIONS as readonly string[]).includes(initHubunganPelapor);
+
+  const initPendidikan = initialCase?.pendidikanKorban || 'SMA';
+  const initPendidikanIsCustom =
+    initPendidikan === 'Lainnya' ||
+    !(PENDIDIKAN_PRESET_OPTIONS as readonly string[]).includes(initPendidikan);
+
+  const initHubunganPelaku = initialCase?.hubunganPelaku || 'Suami / Pasangan';
+  const initHubunganPelakuIsCustom =
+    initHubunganPelaku === 'Lainnya' ||
+    !(HUBUNGAN_PELAKU_PRESET_OPTIONS as readonly string[]).includes(initHubunganPelaku);
+
+  const initTempatKejadian = initialCase?.tempatKejadian || 'Rumah Tangga (KDRT)';
+  const initTempatKejadianIsCustom =
+    initTempatKejadian === 'Lainnya' ||
+    !(TEMPAT_KEJADIAN_PRESET_OPTIONS as readonly string[]).includes(initTempatKejadian);
+
+  const [isCustomHubunganPelapor, setIsCustomHubunganPelapor] = useState<boolean>(initHubunganPelaporIsCustom);
+  const [customHubunganPelapor, setCustomHubunganPelapor] = useState<string>(
+    initHubunganPelaporIsCustom && initHubunganPelapor !== 'Lainnya' ? initHubunganPelapor : ''
+  );
+
+  const [isCustomPendidikan, setIsCustomPendidikan] = useState<boolean>(initPendidikanIsCustom);
+  const [customPendidikan, setCustomPendidikan] = useState<string>(
+    initPendidikanIsCustom && initPendidikan !== 'Lainnya' ? initPendidikan : ''
+  );
+
+  const [isCustomHubunganPelaku, setIsCustomHubunganPelaku] = useState<boolean>(initHubunganPelakuIsCustom);
+  const [customHubunganPelaku, setCustomHubunganPelaku] = useState<string>(
+    initHubunganPelakuIsCustom && initHubunganPelaku !== 'Lainnya' ? initHubunganPelaku : ''
+  );
+
+  const [isCustomTempatKejadian, setIsCustomTempatKejadian] = useState<boolean>(initTempatKejadianIsCustom);
+  const [customTempatKejadian, setCustomTempatKejadian] = useState<string>(
+    initTempatKejadianIsCustom && initTempatKejadian !== 'Lainnya' ? initTempatKejadian : ''
+  );
+
   const [formData, setFormData] = useState<Partial<KasusKekerasan>>({
     id: initialCase?.id || `KASUS-${Date.now()}`,
     nomorRegistrasi: initialCase?.nomorRegistrasi || generateRegistrationNumber(allCases),
     tanggalLapor: initialCase?.tanggalLapor || new Date().toISOString().slice(0, 10),
     tanggalKejadian: initialCase?.tanggalKejadian || new Date().toISOString().slice(0, 10),
     kecamatanTKP: initialCase?.kecamatanTKP || 'Aesesa',
-    desaKelurahanTKP: initialCase?.desaKelurahanTKP || 'Danga',
-    tempatKejadian: initialCase?.tempatKejadian || 'Rumah Tangga (KDRT)',
+    desaKelurahanTKP: initialCase?.desaKelurahanTKP || 'Kelurahan Danga',
+    tempatKejadian: initTempatKejadian,
 
     namaPelapor: initialCase?.namaPelapor || '',
-    hubunganPelaporDenganKorban: initialCase?.hubunganPelaporDenganKorban || 'Korban Langsung',
+    hubunganPelaporDenganKorban: initHubunganPelapor,
     kontakPelapor: initialCase?.kontakPelapor || '',
 
     namaKorban: initialCase?.namaKorban || '',
     namaSamaran: initialCase?.namaSamaran || '',
     nikKorban: initialCase?.nikKorban || '',
+    tempatLahirKorban: initialCase?.tempatLahirKorban || '',
+    tanggalLahirKorban: initialCase?.tanggalLahirKorban || '',
     jenisKelaminKorban: initialCase?.jenisKelaminKorban || 'Perempuan',
     usiaKorban: initialCase?.usiaKorban || 18,
     kategoriKorban: initialCase?.kategoriKorban || 'Perempuan Dewasa',
-    pendidikanKorban: initialCase?.pendidikanKorban || 'SMA',
+    pendidikanKorban: initPendidikan,
     pekerjaanKorban: initialCase?.pekerjaanKorban || 'Ibu Rumah Tangga',
     alamatKorban: initialCase?.alamatKorban || '',
     kecamatanKorban: initialCase?.kecamatanKorban || 'Aesesa',
@@ -127,9 +207,11 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
     jenisDisabilitas: initialCase?.jenisDisabilitas || '',
 
     namaPelaku: initialCase?.namaPelaku || '',
+    tempatLahirPelaku: initialCase?.tempatLahirPelaku || '',
+    tanggalLahirPelaku: initialCase?.tanggalLahirPelaku || '',
     usiaPelaku: initialCase?.usiaPelaku || 30,
     jenisKelaminPelaku: initialCase?.jenisKelaminPelaku || 'Laki-laki',
-    hubunganPelaku: initialCase?.hubunganPelaku || 'Suami / Pasangan',
+    hubunganPelaku: initHubunganPelaku,
     pekerjaanPelaku: initialCase?.pekerjaanPelaku || '',
     domisiliPelaku: initialCase?.domisiliPelaku || '',
 
@@ -160,6 +242,16 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
   const [dampakInput, setDampakInput] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const [showQuickGuide, setShowQuickGuide] = useState(false);
+
+  // Perbarui nomor registrasi otomatis sesuai urutan waktu penginputan kasus saat daftar kasus termuat
+  useEffect(() => {
+    if (!isEditing) {
+      setFormData((prev) => ({
+        ...prev,
+        nomorRegistrasi: generateRegistrationNumber(allCases)
+      }));
+    }
+  }, [allCases, isEditing]);
 
   // Auto-generate initials for namaSamaran when namaKorban changes if not manually set
   useEffect(() => {
@@ -230,6 +322,22 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
       setErrorMessage('Nama pelapor wajib diisi.');
       return;
     }
+    if (isCustomHubunganPelapor && !customHubunganPelapor.trim()) {
+      setErrorMessage('Silakan isi manual hubungan pelapor dengan korban.');
+      return;
+    }
+    if (isCustomPendidikan && !customPendidikan.trim()) {
+      setErrorMessage('Silakan isi manual pendidikan terakhir korban.');
+      return;
+    }
+    if (isCustomHubunganPelaku && !customHubunganPelaku.trim()) {
+      setErrorMessage('Silakan isi manual hubungan pelaku dengan korban.');
+      return;
+    }
+    if (isCustomTempatKejadian && !customTempatKejadian.trim()) {
+      setErrorMessage('Silakan isi manual kategori tempat kejadian.');
+      return;
+    }
 
     // Cyber Security Check: Pindai seluruh isian terhadap SQL Injection & XSS
     const fieldsToCheck = [
@@ -238,7 +346,11 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
       formData.namaPelaku || '',
       formData.ringkasanKronologi || '',
       formData.keteranganTambahan || '',
-      formData.nikKorban || ''
+      formData.nikKorban || '',
+      customHubunganPelapor,
+      customPendidikan,
+      customHubunganPelaku,
+      customTempatKejadian
     ];
 
     for (const text of fieldsToCheck) {
@@ -249,12 +361,29 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
     }
 
     const constructedAlamat = `${formData.rtRwKorban ? `RT/RW ${formData.rtRwKorban}, ` : ''}${formData.desaKelurahanKorban ? `${formData.desaKelurahanKorban}, ` : ''}Kec. ${formData.kecamatanKorban || 'Aesesa'}`;
-    const formWithAddress = {
+    const finalNomorRegistrasi = isEditing
+      ? formData.nomorRegistrasi || generateRegistrationNumber(allCases)
+      : generateRegistrationNumber(allCases, new Date());
+
+    const formWithResolvedFields = {
       ...formData,
+      nomorRegistrasi: finalNomorRegistrasi,
+      hubunganPelaporDenganKorban: isCustomHubunganPelapor
+        ? customHubunganPelapor.trim()
+        : formData.hubunganPelaporDenganKorban,
+      pendidikanKorban: isCustomPendidikan
+        ? customPendidikan.trim()
+        : formData.pendidikanKorban,
+      hubunganPelaku: (isCustomHubunganPelaku
+        ? customHubunganPelaku.trim()
+        : formData.hubunganPelaku) as HubunganPelaku,
+      tempatKejadian: (isCustomTempatKejadian
+        ? customTempatKejadian.trim()
+        : formData.tempatKejadian) as TempatKejadian,
       alamatKorban: constructedAlamat
     };
 
-    const sanitizedFormData = sanitizeObjectData(formWithAddress);
+    const sanitizedFormData = sanitizeObjectData(formWithResolvedFields);
 
     const existingHistory =
       formData.riwayatPenanganan && formData.riwayatPenanganan.length > 0
@@ -442,16 +571,24 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
             <div>
-              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Nomor Registrasi Resmi
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="inline-block font-bold text-slate-900 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                  Nomor Registrasi Resmi
+                </label>
+                <span className="text-[10px] font-bold text-emerald-800 bg-white/95 backdrop-blur-xs px-2 py-0.5 rounded-md border border-emerald-200 shadow-2xs">
+                  Otomatis
+                </span>
+              </div>
               <input
                 type="text"
                 value={formData.nomorRegistrasi}
-                onChange={(e) => setFormData({ ...formData, nomorRegistrasi: e.target.value })}
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-mono font-bold text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-xs"
+                readOnly
+                className="w-full px-3 py-2 bg-slate-100/95 backdrop-blur-xs border border-slate-300 rounded-lg font-mono font-bold text-slate-800 cursor-not-allowed shadow-xs"
                 required
               />
+              <p className="inline-block text-[10px] font-medium text-slate-700 mt-1 bg-white/90 backdrop-blur-xs px-2 py-0.5 rounded-md shadow-2xs">
+                Terisi otomatis sesuai urutan waktu penginputan kasus.
+              </p>
             </div>
 
             <div>
@@ -566,14 +703,38 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
               <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
                 Hubungan dengan Korban
               </label>
-              <input
-                type="text"
-                value={formData.hubunganPelaporDenganKorban}
-                onChange={(e) => setFormData({ ...formData, hubunganPelaporDenganKorban: e.target.value })}
-                placeholder="Contoh: Korban Langsung, Ibu Kandung, Kader Desa"
-                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-xs"
+              <select
+                value={isCustomHubunganPelapor ? 'Lainnya' : formData.hubunganPelaporDenganKorban}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'Lainnya') {
+                    setIsCustomHubunganPelapor(true);
+                    setFormData({ ...formData, hubunganPelaporDenganKorban: 'Lainnya' });
+                  } else {
+                    setIsCustomHubunganPelapor(false);
+                    setCustomHubunganPelapor('');
+                    setFormData({ ...formData, hubunganPelaporDenganKorban: val });
+                  }
+                }}
+                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-xs"
                 required
-              />
+              >
+                {HUBUNGAN_PELAPOR_PRESET_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+              {isCustomHubunganPelapor && (
+                <input
+                  type="text"
+                  value={customHubunganPelapor}
+                  onChange={(e) => setCustomHubunganPelapor(e.target.value)}
+                  placeholder="Tuliskan hubungan pelapor dengan korban..."
+                  className="mt-2 w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-blue-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-xs"
+                  required
+                />
+              )}
             </div>
 
             <div>
@@ -660,6 +821,50 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
                 onChange={(e) => setFormData({ ...formData, nikKorban: e.target.value })}
                 placeholder="5316xxxxxxxxxxxx"
                 className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-mono font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+              />
+            </div>
+
+            <div>
+              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                Tempat Lahir Korban
+              </label>
+              <input
+                type="text"
+                value={formData.tempatLahirKorban || ''}
+                onChange={(e) => setFormData({ ...formData, tempatLahirKorban: e.target.value })}
+                placeholder="Contoh: Mbay / Boawae / Ende"
+                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+              />
+            </div>
+
+            <div>
+              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                Tanggal Lahir Korban
+              </label>
+              <input
+                type="date"
+                value={formData.tanggalLahirKorban || ''}
+                onChange={(e) => {
+                  const dob = e.target.value;
+                  const computedAge = calculateAgeFromBirthDate(dob);
+                  if (computedAge !== null) {
+                    let cat = formData.kategoriKorban;
+                    if (computedAge < 18) {
+                      cat = formData.jenisKelaminKorban === 'Perempuan' ? 'Anak Perempuan' : 'Anak Laki-Laki';
+                    } else {
+                      cat = 'Perempuan Dewasa';
+                    }
+                    setFormData((prev) => ({
+                      ...prev,
+                      tanggalLahirKorban: dob,
+                      usiaKorban: computedAge,
+                      kategoriKorban: prev.disabilitas ? 'Disabilitas / Rentan' : cat
+                    }));
+                  } else {
+                    setFormData((prev) => ({ ...prev, tanggalLahirKorban: dob }));
+                  }
+                }}
+                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
               />
             </div>
 
@@ -769,18 +974,39 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
                 Pendidikan Terakhir
               </label>
               <select
-                value={formData.pendidikanKorban || 'SMA'}
-                onChange={(e) => setFormData({ ...formData, pendidikanKorban: e.target.value })}
+                value={isCustomPendidikan ? 'Lainnya' : formData.pendidikanKorban || 'SMA'}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'Lainnya') {
+                    setIsCustomPendidikan(true);
+                    setFormData({ ...formData, pendidikanKorban: 'Lainnya' });
+                  } else {
+                    setIsCustomPendidikan(false);
+                    setCustomPendidikan('');
+                    setFormData({ ...formData, pendidikanKorban: val });
+                  }
+                }}
                 className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
               >
+                <option value="Tidak Sekolah">Tidak Sekolah</option>
+                <option value="TK">TK</option>
                 <option value="SD">SD</option>
                 <option value="SMP">SMP</option>
                 <option value="SMA">SMA</option>
-                <option value="SI">SI (Sarjana)</option>
                 <option value="D3">D3</option>
-                <option value="Tidak Sekolah">Tidak Sekolah</option>
+                <option value="SI">SI (Sarjana)</option>
                 <option value="Lainnya">Lainnya</option>
               </select>
+              {isCustomPendidikan && (
+                <input
+                  type="text"
+                  value={customPendidikan}
+                  onChange={(e) => setCustomPendidikan(e.target.value)}
+                  placeholder="Tuliskan pendidikan terakhir secara manual..."
+                  className="mt-2 w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-indigo-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-600 shadow-xs"
+                  required
+                />
+              )}
             </div>
 
             <div>
@@ -875,21 +1101,41 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
                 Hubungan Pelaku dengan Korban
               </label>
               <select
-                value={formData.hubunganPelaku}
-                onChange={(e) => setFormData({ ...formData, hubunganPelaku: e.target.value as any })}
+                value={isCustomHubunganPelaku ? 'Lainnya' : formData.hubunganPelaku}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'Lainnya') {
+                    setIsCustomHubunganPelaku(true);
+                    setFormData({ ...formData, hubunganPelaku: 'Lainnya' });
+                  } else {
+                    setIsCustomHubunganPelaku(false);
+                    setCustomHubunganPelaku('');
+                    setFormData({ ...formData, hubunganPelaku: val as HubunganPelaku });
+                  }
+                }}
                 className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
               >
-                {HUBUNGAN_PELAKU_OPTIONS.map((h) => (
+                {HUBUNGAN_PELAKU_PRESET_OPTIONS.map((h) => (
                   <option key={h} value={h}>
                     {h}
                   </option>
                 ))}
               </select>
+              {isCustomHubunganPelaku && (
+                <input
+                  type="text"
+                  value={customHubunganPelaku}
+                  onChange={(e) => setCustomHubunganPelaku(e.target.value)}
+                  placeholder="Tuliskan hubungan pelaku dengan korban..."
+                  className="mt-2 w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-amber-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+                  required
+                />
+              )}
             </div>
 
             <div>
               <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
-                Perkiraan Usia Pelaku (Tahun)
+                Usia Pelaku (Tahun)
               </label>
               <input
                 type="number"
@@ -897,6 +1143,39 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
                 value={formData.usiaPelaku}
                 onChange={(e) => setFormData({ ...formData, usiaPelaku: parseInt(e.target.value) || 0 })}
                 className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-mono font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+              />
+            </div>
+
+            <div>
+              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                Tempat Lahir Pelaku
+              </label>
+              <input
+                type="text"
+                value={formData.tempatLahirPelaku || ''}
+                onChange={(e) => setFormData({ ...formData, tempatLahirPelaku: e.target.value })}
+                placeholder="Contoh: Boawae / Nangaroro"
+                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+              />
+            </div>
+
+            <div>
+              <label className="inline-block font-bold text-slate-900 mb-1.5 bg-white/92 backdrop-blur-xs px-2.5 py-0.5 rounded-md border border-white/80 shadow-2xs">
+                Tanggal Lahir Pelaku
+              </label>
+              <input
+                type="date"
+                value={formData.tanggalLahirPelaku || ''}
+                onChange={(e) => {
+                  const dob = e.target.value;
+                  const computedAge = calculateAgeFromBirthDate(dob);
+                  setFormData((prev) => ({
+                    ...prev,
+                    tanggalLahirPelaku: dob,
+                    usiaPelaku: computedAge !== null ? computedAge : prev.usiaPelaku
+                  }));
+                }}
+                className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
               />
             </div>
 
@@ -960,16 +1239,36 @@ export const CaseFormView: React.FC<CaseFormViewProps> = ({
                 Kategori Tempat Kejadian
               </label>
               <select
-                value={formData.tempatKejadian}
-                onChange={(e) => setFormData({ ...formData, tempatKejadian: e.target.value as any })}
+                value={isCustomTempatKejadian ? 'Lainnya' : formData.tempatKejadian}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'Lainnya') {
+                    setIsCustomTempatKejadian(true);
+                    setFormData({ ...formData, tempatKejadian: 'Lainnya' });
+                  } else {
+                    setIsCustomTempatKejadian(false);
+                    setCustomTempatKejadian('');
+                    setFormData({ ...formData, tempatKejadian: val as TempatKejadian });
+                  }
+                }}
                 className="w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-slate-300 rounded-lg font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
               >
-                {TEMPAT_KEJADIAN_OPTIONS.map((t) => (
+                {TEMPAT_KEJADIAN_PRESET_OPTIONS.map((t) => (
                   <option key={t} value={t}>
                     {t}
                   </option>
                 ))}
               </select>
+              {isCustomTempatKejadian && (
+                <input
+                  type="text"
+                  value={customTempatKejadian}
+                  onChange={(e) => setCustomTempatKejadian(e.target.value)}
+                  placeholder="Tuliskan kategori / lokasi tempat kejadian secara manual..."
+                  className="mt-2 w-full px-3 py-2 bg-white/95 backdrop-blur-xs border border-amber-300 rounded-lg font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 shadow-xs"
+                  required
+                />
+              )}
             </div>
           </div>
           </div>

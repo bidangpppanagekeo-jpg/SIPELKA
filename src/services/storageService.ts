@@ -92,6 +92,8 @@ function normalizeClientCaseRecord(raw: Record<string, unknown>, idx: number): K
     namaKorban,
     namaSamaran: String(raw.namaSamaran || fallbackSamaran).trim(),
     nikKorban: raw.nikKorban ? String(raw.nikKorban) : '',
+    tempatLahirKorban: raw.tempatLahirKorban ? String(raw.tempatLahirKorban).trim() : '',
+    tanggalLahirKorban: raw.tanggalLahirKorban ? String(raw.tanggalLahirKorban).slice(0, 10) : '',
     jenisKelaminKorban: jk,
     usiaKorban: usia,
     kategoriKorban: (String(raw.kategoriKorban || (usia > 0 && usia < 18 ? (jk === 'Laki-laki' ? 'Anak Laki-Laki' : 'Anak Perempuan') : 'Perempuan Dewasa')).trim()) as KasusKekerasan['kategoriKorban'],
@@ -99,15 +101,21 @@ function normalizeClientCaseRecord(raw: Record<string, unknown>, idx: number): K
     pekerjaanKorban: String(raw.pekerjaanKorban || '-').trim(),
     alamatKorban: String(raw.alamatKorban || '-').trim(),
     kecamatanKorban: (String(raw.kecamatanKorban || raw.kecamatanTKP || 'Aesesa').trim() || 'Aesesa') as KasusKekerasan['kecamatanKorban'],
+    desaKelurahanKorban: raw.desaKelurahanKorban ? String(raw.desaKelurahanKorban).trim() : '',
+    rtRwKorban: raw.rtRwKorban ? String(raw.rtRwKorban).trim() : '',
     disabilitas: Boolean(raw.disabilitas),
     jenisDisabilitas: raw.jenisDisabilitas ? String(raw.jenisDisabilitas) : '',
     namaPelaku: String(raw.namaPelaku || '-').trim(),
+    tempatLahirPelaku: raw.tempatLahirPelaku ? String(raw.tempatLahirPelaku).trim() : '',
+    tanggalLahirPelaku: raw.tanggalLahirPelaku ? String(raw.tanggalLahirPelaku).slice(0, 10) : '',
     usiaPelaku: raw.usiaPelaku ? Number(raw.usiaPelaku) : undefined,
     jenisKelaminPelaku: raw.jenisKelaminPelaku === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
     hubunganPelaku: (String(raw.hubunganPelaku || 'Lainnya').trim() || 'Lainnya') as KasusKekerasan['hubunganPelaku'],
     pekerjaanPelaku: raw.pekerjaanPelaku ? String(raw.pekerjaanPelaku) : '',
     domisiliPelaku: raw.domisiliPelaku ? String(raw.domisiliPelaku) : '',
-    bentukKekerasan: toList(raw.bentukKekerasan, ['Kekerasan Fisik']) as KasusKekerasan['bentukKekerasan'],
+    bentukKekerasan: toList(raw.bentukKekerasan, ['Kekerasan Fisik']).map((b) =>
+      b === 'Penelantaran Rumah Tangga' ? 'Penelantaran' : b
+    ) as KasusKekerasan['bentukKekerasan'],
     ringkasanKronologi: String(raw.ringkasanKronologi || '-').trim(),
     dampakKorban: toList(raw.dampakKorban),
     tingkatUrgensi: (String(raw.tingkatUrgensi || 'Sedang').trim() || 'Sedang') as KasusKekerasan['tingkatUrgensi'],
@@ -433,13 +441,36 @@ export async function sendDataToGoogleSheetWebhook(
   }
 }
 
-export function generateRegistrationNumber(existingCases: KasusKekerasan[]): string {
-  const year = new Date().getFullYear();
-  const month = String(new Date().getMonth() + 1).padStart(2, '0');
-  const countThisMonth =
-    existingCases.filter((c) => c.tanggalLapor && c.tanggalLapor.startsWith(`${year}-${month}`))
-      .length + 1;
-  const seq = String(countThisMonth).padStart(3, '0');
+export function generateRegistrationNumber(
+  existingCases: KasusKekerasan[],
+  inputDate: Date = new Date()
+): string {
+  const year = inputDate.getFullYear();
+  const month = String(inputDate.getMonth() + 1).padStart(2, '0');
+  const yearPrefix = `REG/PPA-NGK/${year}/`;
+
+  let maxSeq = 0;
+  let countInYear = 0;
+
+  existingCases.forEach((c) => {
+    const reg = (c.nomorRegistrasi || '').trim();
+    const isSameYearByReg = reg.startsWith(yearPrefix);
+    const isSameYearByDate = c.tanggalLapor?.startsWith(`${year}-`);
+
+    if (isSameYearByReg || isSameYearByDate) {
+      countInYear += 1;
+      const match = reg.match(/\/(\d+)$/);
+      if (match) {
+        const parsed = parseInt(match[1], 10);
+        if (!Number.isNaN(parsed) && parsed > maxSeq) {
+          maxSeq = parsed;
+        }
+      }
+    }
+  });
+
+  const nextSeq = Math.max(maxSeq, countInYear) + 1;
+  const seq = String(nextSeq).padStart(3, '0');
   return `REG/PPA-NGK/${year}/${month}/${seq}`;
 }
 
@@ -493,6 +524,7 @@ export function exportCasesToCSV(cases: KasusKekerasan[], isAnonymized: boolean 
     'Desa/Kelurahan TKP',
     'Tempat Kejadian',
     'Nama Korban',
+    'Tempat/Tanggal Lahir Korban',
     'Jenis Kelamin Korban',
     'Usia (Tahun)',
     'Kategori Korban',
@@ -501,6 +533,7 @@ export function exportCasesToCSV(cases: KasusKekerasan[], isAnonymized: boolean 
     'Kecamatan Domisili',
     'Bentuk Kekerasan',
     'Nama Terlapor/Pelaku',
+    'Tempat/Tanggal Lahir Pelaku',
     'Hubungan Pelaku',
     'Tingkat Urgensi',
     'Status Penanganan',
@@ -515,6 +548,8 @@ export function exportCasesToCSV(cases: KasusKekerasan[], isAnonymized: boolean 
   const rows = cases.map((c) => {
     const namaKorban = isAnonymized ? c.namaSamaran : c.namaKorban;
     const namaPelaku = isAnonymized ? 'Terlapor (' + c.hubunganPelaku + ')' : c.namaPelaku;
+    const ttlKorban = [c.tempatLahirKorban, c.tanggalLahirKorban].filter(Boolean).join(', ') || '-';
+    const ttlPelaku = [c.tempatLahirPelaku, c.tanggalLahirPelaku].filter(Boolean).join(', ') || '-';
     return [
       `"${c.nomorRegistrasi || ''}"`,
       `"${c.tanggalLapor || ''}"`,
@@ -523,6 +558,7 @@ export function exportCasesToCSV(cases: KasusKekerasan[], isAnonymized: boolean 
       `"${c.desaKelurahanTKP || ''}"`,
       `"${c.tempatKejadian || ''}"`,
       `"${namaKorban.replace(/"/g, '""')}"`,
+      `"${ttlKorban.replace(/"/g, '""')}"`,
       `"${c.jenisKelaminKorban}"`,
       c.usiaKorban,
       `"${c.kategoriKorban}"`,
@@ -531,6 +567,7 @@ export function exportCasesToCSV(cases: KasusKekerasan[], isAnonymized: boolean 
       `"${c.kecamatanKorban || ''}"`,
       `"${c.bentukKekerasan.join('; ')}"`,
       `"${namaPelaku.replace(/"/g, '""')}"`,
+      `"${ttlPelaku.replace(/"/g, '""')}"`,
       `"${c.hubunganPelaku}"`,
       `"${c.tingkatUrgensi}"`,
       `"${c.statusPenanganan}"`,
